@@ -1,0 +1,511 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.penName is string && data.penName.size() >= 2 && data.penName.size() <= 40 &&
+             data.role in ['reader', 'writer', 'both'] &&
+             data.darkMode is bool &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
+             (!('specialties' in data) || (data.specialties is string && data.specialties.size() <= 160)) &&
+             (!('coverKey' in data) || (data.coverKey is string && data.coverKey.size() <= 40)) &&
+             (!('publicVisible' in data) || data.publicVisible is bool) &&
+             (!('minorSafetyMode' in data) || data.minorSafetyMode is bool) &&
+             (!('birthYear' in data) || (data.birthYear is int && data.birthYear >= 0 && data.birthYear <= 2030)) &&
+             (!('ageVerificationSource' in data) || (data.ageVerificationSource is string && data.ageVerificationSource in ['play_age_signals', 'google_account', 'manual', ''])) &&
+             data.wordsWritten is int && data.wordsWritten >= 0 &&
+             data.chaptersRead is int && data.chaptersRead >= 0 &&
+             data.points is int && data.points >= 0 &&
+             (!('reputation' in data) || (data.reputation is int && data.reputation >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.penName is string && data.penName.size() >= 2 && data.penName.size() <= 40 &&
+             data.role in ['reader', 'writer', 'both'] &&
+             data.wordsWritten is int && data.wordsWritten >= 0 &&
+             data.chaptersRead is int && data.chaptersRead >= 0 &&
+             data.points is int && data.points >= 0 &&
+             (!('reputation' in data) || (data.reputation is int && data.reputation >= 0)) &&
+             (!('reviewsCount' in data) || (data.reviewsCount is int && data.reviewsCount >= 0)) &&
+             data.publicVisible is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReaderNote(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.novelId is string && data.novelId.size() >= 1 && data.novelId.size() <= 128 &&
+             data.novelTitle is string && data.novelTitle.size() >= 1 && data.novelTitle.size() <= 120 &&
+             data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 10000 &&
+             data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 30 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWriterIdea(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+             (!('novelId' in data) || (data.novelId is string && data.novelId.size() <= 128)) &&
+             (!('folder' in data) || (data.folder is string && data.folder.size() <= 40)) &&
+             (!('tags' in data) || (data.tags is string && data.tags.size() <= 120)) &&
+             (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 500)) &&
+             data.converted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNovel(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 40 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.synopsis is string && data.synopsis.size() <= 2000 &&
+             (!('workType' in data) || (data.workType is string && data.workType.size() >= 1 && data.workType.size() <= 40)) &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             (!('genres' in data) || (data.genres is list && data.genres.size() >= 1 && data.genres.size() <= 10)) &&
+             (!('customTags' in data) || (data.customTags is string && data.customTags.size() <= 120)) &&
+             (!('ageRating' in data) || data.ageRating in ['all', 'teen', 'mature']) &&
+             (!('status' in data) || (data.status is string && data.status.size() >= 1 && data.status.size() <= 30)) &&
+             data.coverKey is string && data.coverKey.size() >= 1 && data.coverKey.size() <= 40 &&
+             (!('copyrightNotice' in data) || (data.copyrightNotice is string && data.copyrightNotice.size() <= 160)) &&
+             (!('downloadPolicy' in data) || data.downloadPolicy in ['both', 'text', 'audio', 'none']) &&
+             (!('expectedChapters' in data) || (data.expectedChapters is int && data.expectedChapters >= 1 && data.expectedChapters <= 10000)) &&
+             data.published is bool &&
+             data.antiCopyProtected is bool &&
+             data.wordCount is int && data.wordCount >= 0 &&
+             data.chapterCount is int && data.chapterCount >= 0 &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             (!('ratingSum' in data) || (data.ratingSum is number && data.ratingSum >= 0)) &&
+             (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0)) &&
+             (!('hasAudioNarration' in data) || data.hasAudioNarration is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChapter(data) {
+      return data.novelId is string && data.novelId.size() >= 1 && data.novelId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 10000 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
+             data.published is bool &&
+             data.antiCopyProtected is bool &&
+             data.wordCount is int && data.wordCount >= 0 &&
+             (!('charsPerPage' in data) || (data.charsPerPage is int && data.charsPerPage >= 200 && data.charsPerPage <= 5000)) &&
+             (!('hasAudio' in data) || data.hasAudio is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkReview(data) {
+      return data.novelId is string && data.novelId.size() >= 1 && data.novelId.size() <= 128 &&
+             data.reviewerId is string && data.reviewerId.size() >= 1 && data.reviewerId.size() <= 128 &&
+             data.reviewerName is string && data.reviewerName.size() >= 2 && data.reviewerName.size() <= 40 &&
+             data.stars is int && data.stars >= 1 && data.stars <= 5 &&
+             data.reviewText is string && data.reviewText.size() >= 1 && data.reviewText.size() <= 1500 &&
+             (!('authorReply' in data) || (data.authorReply is string && data.authorReply.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityMessage(data) {
+      return data.communityId is string && data.communityId.size() >= 1 && data.communityId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 40 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+             (!('channel' in data) || (data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 40)) &&
+             (!('chapterNumber' in data) || (data.chapterNumber is int && data.chapterNumber >= 0 && data.chapterNumber <= 10000)) &&
+             (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 140)) &&
+             (!('pinned' in data) || data.pinned is bool) &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.threadId is string && data.threadId.size() >= 1 && data.threadId.size() <= 128 &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 40 &&
+             data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+             (!('sharedNovelTitle' in data) || (data.sharedNovelTitle is string && data.sharedNovelTitle.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLiveTunerSession(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 40 &&
+             data.novelTitle is string && data.novelTitle.size() >= 1 && data.novelTitle.size() <= 120 &&
+             (!('readingExcerpt' in data) || (data.readingExcerpt is string && data.readingExcerpt.size() <= 2000)) &&
+             (!('streamCategory' in data) || (data.streamCategory is string && data.streamCategory.size() >= 1 && data.streamCategory.size() <= 40)) &&
+             data.frequencyLabel is string && data.frequencyLabel.size() >= 1 && data.frequencyLabel.size() <= 24 &&
+             data.ambientPreset is string && data.ambientPreset.size() >= 1 && data.ambientPreset.size() <= 30 &&
+             data.listenersCount is int && data.listenersCount >= 0 &&
+             data.liveActive is bool &&
+             (!('chatEnabled' in data) || data.chatEnabled is bool) &&
+             (!('scheduledAtMillis' in data) || (data.scheduledAtMillis is int && data.scheduledAtMillis >= 0)) &&
+             (!('isRecorded' in data) || data.isRecorded is bool) &&
+             (!('raisedHandsCount' in data) || (data.raisedHandsCount is int && data.raisedHandsCount >= 0)) &&
+             (!('ratingSum' in data) || (data.ratingSum is number && data.ratingSum >= 0)) &&
+             (!('ratingCount' in data) || (data.ratingCount is int && data.ratingCount >= 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLiveChatMessage(data) {
+      return data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 40 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.raiseHandSignal is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidContentReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.targetType is string && data.targetType in ['novel', 'community_msg', 'live_session', 'user', 'copyright'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 80 &&
+             data.details is string && data.details.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- 1. USERS (Owner-only private profile + subcollections) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'penName', 'role', 'darkMode', 'wordsWritten', 'chaptersRead', 'points', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /reader_notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'novelId', 'novelTitle', 'chapterNumber', 'tag', 'content', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'novelId', 'novelTitle', 'chapterNumber', 'tag', 'content', 'createdAt', 'updatedAt']) &&
+                         isValidReaderNote(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidReaderNote(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['novelId', 'novelTitle', 'chapterNumber', 'tag', 'content', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /writer_ideas/{ideaId} {
+        allow get: if isOwner(userId) && isValidId(ideaId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ideaId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'converted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'novelId', 'folder', 'tags', 'linkUrl', 'converted', 'createdAt', 'updatedAt']) &&
+                         isValidWriterIdea(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(ideaId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWriterIdea(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'novelId', 'folder', 'tags', 'linkUrl', 'converted', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(ideaId);
+      }
+
+      match /reading_progress/{novelId} {
+        allow get: if isOwner(userId) && isValidId(novelId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(novelId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().novelId == novelId &&
+                                 incoming().chapterNumber is int &&
+                                 incoming().chapterNumber >= 1 &&
+                                 incoming().chapterNumber <= 10000 &&
+                                 incoming().keys().hasAll(['userId', 'novelId', 'chapterNumber', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'novelId', 'chapterNumber', 'updatedAt']) &&
+                                 incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+        allow delete: if isOwner(userId) && isValidId(novelId);
+      }
+    }
+
+    // --- 2. LEADERBOARD (Non-PII public rankings) ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().publicVisible == true || request.auth.uid == userId);
+      allow list: if isSignedIn() && existing().publicVisible == true;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 3. NOVELS, CHAPTERS & REVIEWS ---
+    match /novels/{novelId} {
+      allow get: if isSignedIn() && isValidId(novelId) && (existing().published == true || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().published == true || existing().authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(novelId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'title', 'synopsis', 'genre', 'coverKey', 'published', 'antiCopyProtected', 'wordCount', 'chapterCount', 'likesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'title', 'synopsis', 'workType', 'genre', 'genres', 'customTags', 'ageRating', 'status', 'coverKey', 'copyrightNotice', 'downloadPolicy', 'expectedChapters', 'published', 'antiCopyProtected', 'wordCount', 'chapterCount', 'likesCount', 'ratingSum', 'ratingCount', 'hasAudioNarration', 'createdAt', 'updatedAt']) &&
+                       isValidNovel(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(novelId) &&
+                       isValidNovel(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().authorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'title', 'synopsis', 'workType', 'genre', 'genres', 'customTags', 'ageRating', 'status', 'coverKey', 'copyrightNotice', 'downloadPolicy', 'expectedChapters', 'published', 'antiCopyProtected', 'wordCount', 'chapterCount', 'hasAudioNarration', 'updatedAt'])) ||
+                         (existing().published == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          incoming().likesCount == existing().likesCount + 1) ||
+                         (existing().published == true &&
+                          existing().authorId != request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+                          incoming().ratingCount == existing().get('ratingCount', 0) + 1 &&
+                          incoming().ratingSum >= existing().get('ratingSum', 0) + 1 &&
+                          incoming().ratingSum <= existing().get('ratingSum', 0) + 5)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(novelId) && existing().authorId == request.auth.uid;
+
+      match /chapters/{chapterId} {
+        allow get: if isSignedIn() && isValidId(chapterId) && (existing().published == true || existing().authorId == request.auth.uid);
+        allow list: if isSignedIn() && (existing().published == true || existing().authorId == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(chapterId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().novelId == novelId &&
+                         incoming().keys().hasAll(['novelId', 'authorId', 'chapterNumber', 'title', 'content', 'published', 'antiCopyProtected', 'wordCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['novelId', 'authorId', 'chapterNumber', 'title', 'content', 'published', 'antiCopyProtected', 'wordCount', 'charsPerPage', 'hasAudio', 'createdAt', 'updatedAt']) &&
+                         isValidChapter(incoming()) &&
+                         get(/databases/$(database)/documents/novels/$(novelId)).data.authorId == request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(chapterId) &&
+                         existing().authorId == request.auth.uid &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().novelId == existing().novelId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChapter(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['chapterNumber', 'title', 'content', 'published', 'antiCopyProtected', 'wordCount', 'charsPerPage', 'hasAudio', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(chapterId) && existing().authorId == request.auth.uid;
+      }
+
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(reviewId) && existing().novelId == novelId;
+        allow list: if isSignedIn() && existing().novelId == novelId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(reviewId) &&
+                         reviewId == request.auth.uid &&
+                         incoming().reviewerId == request.auth.uid &&
+                         incoming().novelId == novelId &&
+                         incoming().keys().hasAll(['novelId', 'reviewerId', 'reviewerName', 'stars', 'reviewText', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['novelId', 'reviewerId', 'reviewerName', 'stars', 'reviewText', 'authorReply', 'createdAt', 'updatedAt']) &&
+                         isValidWorkReview(incoming()) &&
+                         get(/databases/$(database)/documents/novels/$(novelId)).data.authorId != request.auth.uid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(reviewId) &&
+                         isValidWorkReview(incoming()) &&
+                         incoming().novelId == existing().novelId &&
+                         incoming().reviewerId == existing().reviewerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (existing().reviewerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'reviewText', 'updatedAt'])) ||
+                           (get(/databases/$(database)/documents/novels/$(novelId)).data.authorId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['authorReply', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(reviewId) && existing().reviewerId == request.auth.uid;
+      }
+    }
+
+    // --- 4. COMMUNITIES & MESSAGES ---
+    match /communities/{communityId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(communityId) && isValidId(messageId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && isValidId(communityId) && existing().visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(communityId) &&
+                       isValidId(messageId) &&
+                       incoming().communityId == communityId &&
+                       incoming().senderId == request.auth.uid &&
+                       incoming().keys().hasAll(['communityId', 'senderId', 'senderName', 'body', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['communityId', 'senderId', 'senderName', 'body', 'channel', 'chapterNumber', 'replyToSnippet', 'pinned', 'visibility', 'createdAt']) &&
+                       isValidCommunityMessage(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(communityId) &&
+                       isValidId(messageId) &&
+                       existing().senderId == request.auth.uid &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().communityId == existing().communityId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCommunityMessage(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['pinned']);
+
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+    }
+
+    // --- 5. DIRECT MESSAGES (Two-party participant isolation) ---
+    match /dm_threads/{threadId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(threadId) && isValidId(messageId) && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn() && isValidId(threadId) && request.auth.uid in existing().participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(threadId) &&
+                       isValidId(messageId) &&
+                       incoming().threadId == threadId &&
+                       incoming().senderId == request.auth.uid &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().recipientId in incoming().participantIds &&
+                       incoming().keys().hasAll(['threadId', 'participantIds', 'senderId', 'senderName', 'recipientId', 'body', 'createdAt']) &&
+                       incoming().keys().hasOnly(['threadId', 'participantIds', 'senderId', 'senderName', 'recipientId', 'body', 'sharedNovelTitle', 'createdAt']) &&
+                       isValidDirectMessage(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+    }
+
+    // --- 6. LIVE BROADCASTS (AUDIO-ONLY + SCHEDULED + CHAT) ---
+    match /live_tuner_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().liveActive == true || existing().scheduledAtMillis > 0 || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().liveActive == true || existing().scheduledAtMillis > 0 || existing().hostId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'novelTitle', 'frequencyLabel', 'ambientPreset', 'listenersCount', 'liveActive', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'novelTitle', 'readingExcerpt', 'streamCategory', 'frequencyLabel', 'ambientPreset', 'listenersCount', 'liveActive', 'chatEnabled', 'scheduledAtMillis', 'isRecorded', 'raisedHandsCount', 'ratingSum', 'ratingCount', 'createdAt', 'updatedAt']) &&
+                       isValidLiveTunerSession(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       isValidLiveTunerSession(incoming()) &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().hostId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['hostName', 'novelTitle', 'readingExcerpt', 'streamCategory', 'frequencyLabel', 'ambientPreset', 'listenersCount', 'liveActive', 'chatEnabled', 'scheduledAtMillis', 'isRecorded', 'raisedHandsCount', 'updatedAt'])) ||
+                         (existing().liveActive == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['listenersCount', 'updatedAt']) &&
+                          incoming().listenersCount == existing().listenersCount + 1) ||
+                         (existing().liveActive == true &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['raisedHandsCount', 'updatedAt']) &&
+                          incoming().raisedHandsCount == existing().get('raisedHandsCount', 0) + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+                          incoming().ratingCount == existing().get('ratingCount', 0) + 1 &&
+                          incoming().ratingSum >= existing().get('ratingSum', 0) + 1 &&
+                          incoming().ratingSum <= existing().get('ratingSum', 0) + 5)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().hostId == request.auth.uid;
+
+      match /chat/{messageId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(messageId) && existing().sessionId == sessionId;
+        allow list: if isSignedIn() && isValidId(sessionId) && existing().sessionId == sessionId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         incoming().sessionId == sessionId &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll(['sessionId', 'senderId', 'senderName', 'body', 'raiseHandSignal', 'createdAt']) &&
+                         incoming().keys().hasOnly(['sessionId', 'senderId', 'senderName', 'body', 'raiseHandSignal', 'createdAt']) &&
+                         isValidLiveChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- 7. CONTENT & COPYRIGHT REPORTS ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && existing().reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'createdAt']) &&
+                       isValidContentReport(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

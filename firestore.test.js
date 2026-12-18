@@ -1,0 +1,264 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_matn_123";
+const BOB_UID = "bob_matn_456";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  if (testEnv) await testEnv.clearFirestore();
+});
+
+test("Unauthenticated user cannot read or write any Matn collection", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauthDb.collection("novels").where("published", "==", true).get());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("reader_notes").doc("n1").set({
+      userId: ALICE_UID,
+      novelId: "novel_1",
+      novelTitle: "مخطوطة",
+      chapterNumber: 1,
+      tag: "نظرية",
+      content: "ملاحظة",
+      createdAt: new Date(Date.now() - 1000),
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+});
+
+test("User profile, reader notes, and QuickDraft writer ideas enforce owner isolation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      penName: "كرم الشيخ",
+      role: "both",
+      darkMode: true,
+      bio: "روائي وقارئ",
+      minorSafetyMode: false,
+      birthYear: 1998,
+      wordsWritten: 120,
+      chaptersRead: 3,
+      points: 200,
+      reputation: 40,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("writer_ideas").doc("idea_1").set({
+      userId: ALICE_UID,
+      title: "مشهد البوابة",
+      content: "مسودة سريعة لمشهد الافتتاح",
+      folder: "أفكار",
+      tags: "غموض",
+      converted: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("reading_progress").doc("novel_1").set({
+      userId: ALICE_UID,
+      novelId: "novel_1",
+      chapterNumber: 3,
+      updatedAt: ts,
+    })
+  );
+
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("reading_progress").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("writer_ideas").get());
+});
+
+test("Novels, reviews (no self-rating), and anti-shadow checks work properly", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(
+    aliceDb.collection("novels").doc("novel_1").set({
+      authorId: ALICE_UID,
+      authorName: "كرم",
+      title: "ظلال الأندلس",
+      synopsis: "رحلة بحث عن مخطوطة نادرة",
+      workType: "رواية",
+      genre: "تاريخي",
+      genres: ["تاريخي", "غموض وتحقيق"],
+      customTags: "الأندلس، مخطوطات",
+      ageRating: "teen",
+      status: "مستمرة",
+      coverKey: "andalus_night",
+      downloadPolicy: "both",
+      published: true,
+      antiCopyProtected: true,
+      wordCount: 500,
+      chapterCount: 1,
+      likesCount: 0,
+      ratingSum: 0,
+      ratingCount: 0,
+      hasAudioNarration: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Author cannot review own novel (anti-cheat)
+  await assertFails(
+    aliceDb.collection("novels").doc("novel_1").collection("reviews").doc(ALICE_UID).set({
+      novelId: "novel_1",
+      reviewerId: ALICE_UID,
+      reviewerName: "كرم",
+      stars: 5,
+      reviewText: "تقييم ذاتي",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Bob can review Alice's published novel once
+  await assertSucceeds(
+    bobDb.collection("novels").doc("novel_1").collection("reviews").doc(BOB_UID).set({
+      novelId: "novel_1",
+      reviewerId: BOB_UID,
+      reviewerName: "سليم",
+      stars: 5,
+      reviewText: "عمل أدبي بديع متماسك الحبكة.",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Bob can update novel rating aggregate
+  await assertSucceeds(
+    bobDb.collection("novels").doc("novel_1").update({
+      ratingSum: 5,
+      ratingCount: 1,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject ghost field `id`
+  await assertFails(
+    aliceDb.collection("novels").doc("novel_2").set({
+      id: "novel_2",
+      authorId: ALICE_UID,
+      authorName: "كرم",
+      title: "مرفوضة",
+      synopsis: "نص",
+      genre: "أدب",
+      coverKey: "desert_ink",
+      published: false,
+      antiCopyProtected: false,
+      wordCount: 0,
+      chapterCount: 0,
+      likesCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+});
+
+test("Direct messages isolate participants and live chat + raise-hand obey session scope", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext("charlie_789").firestore();
+  const ts = new Date(Date.now() - 2000);
+  const threadId = `${ALICE_UID}_${BOB_UID}`;
+
+  await assertSucceeds(
+    aliceDb.collection("dm_threads").doc(threadId).collection("messages").doc("dm_1").set({
+      threadId,
+      participantIds: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderName: "كرم",
+      recipientId: BOB_UID,
+      body: "مرحباً، أعجبتني مراجعتك!",
+      createdAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    bobDb.collection("dm_threads").doc(threadId).collection("messages").where("participantIds", "array-contains", BOB_UID).get()
+  );
+
+  await assertFails(
+    charlieDb.collection("dm_threads").doc(threadId).collection("messages").doc("dm_1").get()
+  );
+  await assertFails(
+    charlieDb.collection("dm_threads").doc(threadId).collection("messages").get()
+  );
+  await assertFails(
+    charlieDb.collection("dm_threads").doc(threadId).collection("messages").doc("dm_2").set({
+      threadId,
+      participantIds: [ALICE_UID, BOB_UID],
+      senderId: "charlie_789",
+      senderName: "شارلي",
+      recipientId: BOB_UID,
+      body: "تسلل",
+      createdAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("live_tuner_sessions").doc("live_1").collection("chat").doc("c1").set({
+      sessionId: "live_1",
+      senderId: ALICE_UID,
+      senderName: "كرم",
+      body: "رفع اليد للمشاركة",
+      raiseHandSignal: true,
+      createdAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("live_tuner_sessions").doc("sched_1").set({
+      hostId: ALICE_UID,
+      hostName: "كرم",
+      novelTitle: "أمسية مجدولة",
+      frequencyLabel: "LIVE",
+      ambientPreset: "rain",
+      listenersCount: 0,
+      liveActive: false,
+      scheduledAtMillis: Date.now() + 3600000,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    bobDb.collection("live_tuner_sessions").where("scheduledAtMillis", ">", 0).get()
+  );
+});

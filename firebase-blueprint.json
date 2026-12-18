@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account settings, pen name, bio, safety flags, and reading/writing progress metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "penName": { "type": "string" },
+        "role": { "type": "string", "enum": ["reader", "writer", "both"] },
+        "darkMode": { "type": "boolean" },
+        "bio": { "type": "string" },
+        "specialties": { "type": "string" },
+        "coverKey": { "type": "string" },
+        "publicVisible": { "type": "boolean" },
+        "minorSafetyMode": { "type": "boolean" },
+        "birthYear": { "type": "integer" },
+        "ageVerificationSource": { "type": "string" },
+        "wordsWritten": { "type": "integer" },
+        "chaptersRead": { "type": "integer" },
+        "points": { "type": "integer" },
+        "reputation": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "penName", "role", "darkMode", "wordsWritten", "chaptersRead", "points", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Non-PII public leaderboard projection containing pen name, XP, and reputation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "penName": { "type": "string" },
+        "role": { "type": "string", "enum": ["reader", "writer", "both"] },
+        "wordsWritten": { "type": "integer" },
+        "chaptersRead": { "type": "integer" },
+        "points": { "type": "integer" },
+        "reputation": { "type": "integer" },
+        "reviewsCount": { "type": "integer" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "penName", "role", "wordsWritten", "chaptersRead", "points", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "ReaderNote": {
+      "title": "ReaderNote",
+      "description": "Reader theory, quote, or note linked to novel and chapter.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "novelId": { "type": "string" },
+        "novelTitle": { "type": "string" },
+        "chapterNumber": { "type": "integer" },
+        "tag": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "novelId", "novelTitle", "chapterNumber", "tag", "content", "createdAt", "updatedAt"]
+    },
+    "WriterIdea": {
+      "title": "WriterIdea",
+      "description": "Private QuickDraft entry with folders, tags, links, and chapter conversion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "novelId": { "type": "string" },
+        "folder": { "type": "string" },
+        "tags": { "type": "string" },
+        "linkUrl": { "type": "string" },
+        "converted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "converted", "createdAt", "updatedAt"]
+    },
+    "Novel": {
+      "title": "Novel",
+      "description": "Literary work authored in Matn with download policy, rating aggregate, and protection controls.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "workType": { "type": "string" },
+        "genre": { "type": "string" },
+        "genres": { "type": "array" },
+        "customTags": { "type": "string" },
+        "ageRating": { "type": "string" },
+        "status": { "type": "string" },
+        "coverKey": { "type": "string" },
+        "copyrightNotice": { "type": "string" },
+        "downloadPolicy": { "type": "string" },
+        "expectedChapters": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "antiCopyProtected": { "type": "boolean" },
+        "wordCount": { "type": "integer" },
+        "chapterCount": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "ratingSum": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "hasAudioNarration": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "synopsis", "genre", "coverKey", "published", "antiCopyProtected", "wordCount", "chapterCount", "likesCount", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Novel chapter with pagination config and narration flag.",
+      "type": "object",
+      "properties": {
+        "novelId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "chapterNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "published": { "type": "boolean" },
+        "antiCopyProtected": { "type": "boolean" },
+        "wordCount": { "type": "integer" },
+        "charsPerPage": { "type": "integer" },
+        "hasAudio": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["novelId", "authorId", "chapterNumber", "title", "content", "published", "antiCopyProtected", "wordCount", "createdAt", "updatedAt"]
+    },
+    "WorkReview": {
+      "title": "WorkReview",
+      "description": "Reader star rating and text review for a work, one per user.",
+      "type": "object",
+      "properties": {
+        "novelId": { "type": "string" },
+        "reviewerId": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "stars": { "type": "integer" },
+        "reviewText": { "type": "string" },
+        "authorReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["novelId", "reviewerId", "reviewerName", "stars", "reviewText", "createdAt", "updatedAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Message inside a literary community or novel chapter room.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "body": { "type": "string" },
+        "channel": { "type": "string" },
+        "chapterNumber": { "type": "integer" },
+        "replyToSnippet": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "senderId", "senderName", "body", "visibility", "createdAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private direct message between two members.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "body": { "type": "string" },
+        "sharedNovelTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "participantIds", "senderId", "senderName", "recipientId", "body", "createdAt"]
+    },
+    "LiveTunerSession": {
+      "title": "LiveTunerSession",
+      "description": "Audio-only live broadcast or scheduled literary evening.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "novelTitle": { "type": "string" },
+        "readingExcerpt": { "type": "string" },
+        "streamCategory": { "type": "string" },
+        "frequencyLabel": { "type": "string" },
+        "ambientPreset": { "type": "string" },
+        "listenersCount": { "type": "integer" },
+        "liveActive": { "type": "boolean" },
+        "chatEnabled": { "type": "boolean" },
+        "scheduledAtMillis": { "type": "integer" },
+        "isRecorded": { "type": "boolean" },
+        "raisedHandsCount": { "type": "integer" },
+        "ratingSum": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "novelTitle", "frequencyLabel", "ambientPreset", "listenersCount", "liveActive", "createdAt", "updatedAt"]
+    },
+    "LiveChatMessage": {
+      "title": "LiveChatMessage",
+      "description": "Listener chat or raise-hand signal in an audio-only live broadcast.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "body": { "type": "string" },
+        "raiseHandSignal": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "senderId", "senderName", "body", "raiseHandSignal", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Moderation, copyright, or safety report submitted by a user.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and settings"
+    },
+    "/users/{userId}/reader_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ReaderNote" },
+      "description": "Owner-isolated reader notebook notes"
+    },
+    "/users/{userId}/writer_ideas/{ideaId}": {
+      "schema": { "$ref": "#/entities/WriterIdea" },
+      "description": "Owner-isolated QuickDrafts"
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII leaderboard entries"
+    },
+    "/novels/{novelId}": {
+      "schema": { "$ref": "#/entities/Novel" },
+      "description": "Published and draft literary works"
+    },
+    "/novels/{novelId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapters under a novel"
+    },
+    "/novels/{novelId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/WorkReview" },
+      "description": "Reader ratings and reviews for a work"
+    },
+    "/communities/{communityId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Community and chapter room discussions"
+    },
+    "/dm_threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct messages between two participants"
+    },
+    "/live_tuner_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveTunerSession" },
+      "description": "Audio-only live and scheduled broadcasts"
+    },
+    "/live_tuner_sessions/{sessionId}/chat/{messageId}": {
+      "schema": { "$ref": "#/entities/LiveChatMessage" },
+      "description": "Live listener chat and raise-hand signals"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User moderation and copyright reports"
+    }
+  }
+}

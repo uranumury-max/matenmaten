@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">متن</string>
+    <string name="app_tagline">متن — فضاء الأدب والرواية والمجتمعات</string>
+    <string name="developer_signature">برمجة وتطوير: كرم محمد الشيخ</string>
+    <string name="tab_read">اقرأ</string>
+    <string name="tab_write">اكتب</string>
+    <string name="tab_explore">تصفّح</string>
+    <string name="tab_communities">الدردشات والمجتمعات</string>
+    <string name="tab_leaderboard">قائمة الصدارة</string>
+    <string name="tab_live">البث المباشر LIVE</string>
+</resources>
