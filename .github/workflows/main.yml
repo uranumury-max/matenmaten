@@ -32,8 +32,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Check for stable debug keystore secret
+        id: signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "has_stable_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_stable_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restore stable debug keystore
-        if: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
+        if: steps.signing.outputs.has_stable_key == 'true'
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
@@ -41,7 +52,7 @@ jobs:
           test -s debug.keystore
 
       - name: Generate temporary debug keystore when no secret is configured
-        if: ${{ secrets.DEBUG_KEYSTORE_BASE64 == '' }}
+        if: steps.signing.outputs.has_stable_key == 'false'
         run: |
           keytool -genkeypair -v \
             -keystore debug.keystore \
