@@ -135,6 +135,52 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     })
   );
 
+  // A like and its counter increment must be one atomic operation.
+  const likeBatch = bobDb.batch();
+  const novelRef = bobDb.collection("novels").doc("novel_1");
+  likeBatch.set(novelRef.collection("likes").doc(BOB_UID), {
+    userId: BOB_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 1000),
+  });
+  likeBatch.update(novelRef, {
+    likesCount: 1,
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  await assertSucceeds(likeBatch.commit());
+
+  // A second like from the same user, or a naked counter increment, is rejected.
+  const repeatedLikeBatch = bobDb.batch();
+  repeatedLikeBatch.set(novelRef.collection("likes").doc(BOB_UID), {
+    userId: BOB_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 500),
+  });
+  repeatedLikeBatch.update(novelRef, {
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  });
+  await assertFails(repeatedLikeBatch.commit());
+
+  await assertFails(novelRef.update({
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  }));
+
+  // The author cannot like their own work.
+  const authorLikeBatch = aliceDb.batch();
+  const authorNovelRef = aliceDb.collection("novels").doc("novel_1");
+  authorLikeBatch.set(authorNovelRef.collection("likes").doc(ALICE_UID), {
+    userId: ALICE_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 500),
+  });
+  authorLikeBatch.update(authorNovelRef, {
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  });
+  await assertFails(authorLikeBatch.commit());
+
   // Author cannot review own novel (anti-cheat)
   await assertFails(
     aliceDb.collection("novels").doc("novel_1").collection("reviews").doc(ALICE_UID).set({
@@ -148,27 +194,30 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     })
   );
 
-  // Bob can review Alice's published novel once
-  await assertSucceeds(
-    bobDb.collection("novels").doc("novel_1").collection("reviews").doc(BOB_UID).set({
-      novelId: "novel_1",
-      reviewerId: BOB_UID,
-      reviewerName: "سليم",
-      stars: 5,
-      reviewText: "عمل أدبي بديع متماسك الحبكة.",
-      createdAt: ts,
-      updatedAt: ts,
-    })
-  );
+  // A review and its aggregate update must be committed atomically.
+  const reviewBatch = bobDb.batch();
+  reviewBatch.set(novelRef.collection("reviews").doc(BOB_UID), {
+    novelId: "novel_1",
+    reviewerId: BOB_UID,
+    reviewerName: "سليم",
+    stars: 5,
+    reviewText: "عمل أدبي بديع متماسك الحبكة.",
+    createdAt: ts,
+    updatedAt: ts,
+  });
+  reviewBatch.update(novelRef, {
+    ratingSum: 5,
+    ratingCount: 1,
+    updatedAt: ts,
+  });
+  await assertSucceeds(reviewBatch.commit());
 
-  // Bob can update novel rating aggregate
-  await assertSucceeds(
-    bobDb.collection("novels").doc("novel_1").update({
-      ratingSum: 5,
-      ratingCount: 1,
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
+  // A direct rating-counter change without a matching review is rejected.
+  await assertFails(novelRef.update({
+    ratingSum: 10,
+    ratingCount: 2,
+    updatedAt: new Date(Date.now() - 1000),
+  }));
 
   // Reject ghost field `id`
   await assertFails(
@@ -242,6 +291,57 @@ test("Direct messages isolate participants and live chat + raise-hand obey sessi
       createdAt: ts,
     })
   );
+
+  // Live counters must be tied to one immutable per-user record.
+  await assertSucceeds(
+    aliceDb.collection("live_tuner_sessions").doc("live_1").set({
+      hostId: ALICE_UID,
+      hostName: "كرم",
+      novelTitle: "جلسة مباشرة",
+      frequencyLabel: "LIVE",
+      ambientPreset: "rain",
+      listenersCount: 0,
+      raisedHandsCount: 0,
+      ratingSum: 0,
+      ratingCount: 0,
+      liveActive: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  const liveRef = bobDb.collection("live_tuner_sessions").doc("live_1");
+
+  const listenerBatch = bobDb.batch();
+  listenerBatch.set(liveRef.collection("listeners").doc(BOB_UID), {
+    userId: BOB_UID, sessionId: "live_1", createdAt: ts,
+  });
+  listenerBatch.update(liveRef, { listenersCount: 1, updatedAt: ts });
+  await assertSucceeds(listenerBatch.commit());
+
+  const duplicateListenerBatch = bobDb.batch();
+  duplicateListenerBatch.set(liveRef.collection("listeners").doc(BOB_UID), {
+    userId: BOB_UID, sessionId: "live_1", createdAt: ts,
+  });
+  duplicateListenerBatch.update(liveRef, { listenersCount: 2, updatedAt: ts });
+  await assertFails(duplicateListenerBatch.commit());
+
+  const handBatch = bobDb.batch();
+  handBatch.set(liveRef.collection("raised_hands").doc(BOB_UID), {
+    userId: BOB_UID, sessionId: "live_1", createdAt: ts,
+  });
+  handBatch.update(liveRef, { raisedHandsCount: 1, updatedAt: ts });
+  await assertSucceeds(handBatch.commit());
+
+  const ratingBatch = bobDb.batch();
+  ratingBatch.set(liveRef.collection("ratings").doc(BOB_UID), {
+    userId: BOB_UID, sessionId: "live_1", stars: 4, createdAt: ts,
+  });
+  ratingBatch.update(liveRef, { ratingSum: 4, ratingCount: 1, updatedAt: ts });
+  await assertSucceeds(ratingBatch.commit());
+
+  await assertFails(liveRef.update({
+    ratingSum: 8, ratingCount: 2, updatedAt: ts,
+  }));
 
   await assertSucceeds(
     aliceDb.collection("live_tuner_sessions").doc("sched_1").set({

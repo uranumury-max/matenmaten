@@ -1235,13 +1235,42 @@ class MidadRepository(
 
     suspend fun likeNovel(novel: Novel): Result<Unit> {
         return runCatchingMutation(OperationType.UPDATE, "novels/${novel.id}") {
-            requireUserId()
-            db.collection("novels").document(novel.id).update(
-                mapOf(
-                    "likesCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
+            val uid = requireUserId()
+            val novelRef = db.collection("novels").document(novel.id)
+            val likeRef = novelRef.collection("likes").document(uid)
+
+            db.runTransaction { transaction ->
+                val novelSnapshot = transaction.get(novelRef)
+                val existingLike = transaction.get(likeRef)
+
+                check(novelSnapshot.exists() && novelSnapshot.getBoolean("published") == true) {
+                    "هذا العمل غير متاح للإعجاب."
+                }
+                check(novelSnapshot.getString("authorId") != uid) {
+                    "لا يمكنك الإعجاب بعملك."
+                }
+
+                // A repeated tap is idempotent: one user can contribute only one like.
+                if (existingLike.exists()) {
+                    return@runTransaction
+                }
+
+                transaction.set(
+                    likeRef,
+                    mapOf(
+                        "userId" to uid,
+                        "novelId" to novel.id,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            ).await()
+                transaction.update(
+                    novelRef,
+                    mapOf(
+                        "likesCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
         }
     }
 
@@ -1286,36 +1315,66 @@ class MidadRepository(
             val cleanReviewer = reviewerName.trim().ifBlank { "قارئ متن" }.take(40)
                 .let { if (it.length < 2) "قارئ متن" else it }
 
-            val reviewRef = db.collection("novels").document(novel.id)
-                .collection("reviews").document(uid)
-            val existing = reviewRef.get().await()
-            if (existing.exists()) {
-                reviewRef.update(
-                    mapOf(
-                        "stars" to safeStars,
-                        "reviewText" to cleanText,
-                        "updatedAt" to FieldValue.serverTimestamp()
+            val novelRef = db.collection("novels").document(novel.id)
+            val reviewRef = novelRef.collection("reviews").document(uid)
+            val createdNewReview = db.runTransaction { transaction ->
+                val novelSnapshot = transaction.get(novelRef)
+                val reviewSnapshot = transaction.get(reviewRef)
+                check(novelSnapshot.exists() && novelSnapshot.getBoolean("published") == true) {
+                    "هذا العمل غير متاح للتقييم."
+                }
+                check(novelSnapshot.getString("authorId") != uid) {
+                    "لا يمكن للمؤلف تقييم عمله الخاص"
+                }
+
+                val currentRatingSum = (novelSnapshot.get("ratingSum") as? Number)?.toDouble() ?: 0.0
+                if (reviewSnapshot.exists()) {
+                    val oldStars = (reviewSnapshot.get("stars") as? Number)?.toLong() ?: safeStars
+                    transaction.update(
+                        reviewRef,
+                        mapOf(
+                            "stars" to safeStars,
+                            "reviewText" to cleanText,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            } else {
-                reviewRef.set(
-                    mapOf(
-                        "novelId" to novel.id,
-                        "reviewerId" to uid,
-                        "reviewerName" to cleanReviewer,
-                        "stars" to safeStars,
-                        "reviewText" to cleanText,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                    val ratingDelta = safeStars - oldStars
+                    if (ratingDelta != 0L) {
+                        transaction.update(
+                            novelRef,
+                            mapOf(
+                                "ratingSum" to currentRatingSum + ratingDelta.toDouble(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                    false
+                } else {
+                    transaction.set(
+                        reviewRef,
+                        mapOf(
+                            "novelId" to novel.id,
+                            "reviewerId" to uid,
+                            "reviewerName" to cleanReviewer,
+                            "stars" to safeStars,
+                            "reviewText" to cleanText,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-                db.collection("novels").document(novel.id).update(
-                    mapOf(
-                        "ratingSum" to FieldValue.increment(safeStars.toDouble()),
-                        "ratingCount" to FieldValue.increment(1L),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                    transaction.update(
+                        novelRef,
+                        mapOf(
+                            "ratingSum" to currentRatingSum + safeStars.toDouble(),
+                            "ratingCount" to FieldValue.increment(1L),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
+                    true
+                }
+            }.await()
+
+            if (createdNewReview) {
                 awardProgressPoints(uid, pointsDelta = 1L, reputationDelta = 1L, reviewsDelta = 1L)
             }
         }
@@ -1841,13 +1900,29 @@ class MidadRepository(
 
     suspend fun tuneIntoSession(sessionId: String): Result<Unit> =
         runCatchingMutation(OperationType.UPDATE, "live_tuner_sessions/$sessionId") {
-            requireUserId()
-            db.collection("live_tuner_sessions").document(sessionId).update(
-                mapOf(
-                    "listenersCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            val uid = requireUserId()
+            val sessionRef = db.collection("live_tuner_sessions").document(sessionId)
+            val listenerRef = sessionRef.collection("listeners").document(uid)
+            db.runTransaction { transaction ->
+                val session = transaction.get(sessionRef)
+                val listener = transaction.get(listenerRef)
+                check(session.exists() && session.getBoolean("liveActive") == true) {
+                    "هذه الجلسة ليست مباشرة حالياً."
+                }
+                if (!listener.exists()) {
+                    transaction.set(
+                        listenerRef,
+                        mapOf("userId" to uid, "sessionId" to sessionId, "createdAt" to FieldValue.serverTimestamp())
+                    )
+                    transaction.update(
+                        sessionRef,
+                        mapOf(
+                            "listenersCount" to FieldValue.increment(1L),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+            }.await()
         }
 
     fun observeLiveChat(sessionId: String): Flow<List<LiveChatMessage>> = flow {
@@ -1888,23 +1963,50 @@ class MidadRepository(
 
         return runCatchingMutation(OperationType.CREATE, "live_tuner_sessions/$sessionId/chat/$msgId") {
             val uid = requireUserId()
-            db.collection("live_tuner_sessions").document(sessionId)
-                .collection("chat").document(msgId)
-                .set(
+            val sessionRef = db.collection("live_tuner_sessions").document(sessionId)
+            val chatRef = sessionRef.collection("chat").document(msgId)
+            if (raiseHandSignal) {
+                val handRef = sessionRef.collection("raised_hands").document(uid)
+                db.runTransaction { transaction ->
+                    val session = transaction.get(sessionRef)
+                    val hand = transaction.get(handRef)
+                    check(session.exists() && session.getBoolean("liveActive") == true) {
+                        "هذه الجلسة ليست مباشرة حالياً."
+                    }
+                    transaction.set(
+                        chatRef,
+                        mapOf(
+                            "sessionId" to sessionId,
+                            "senderId" to uid,
+                            "senderName" to cleanSender,
+                            "body" to cleanBody,
+                            "raiseHandSignal" to true,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    if (!hand.exists()) {
+                        transaction.set(
+                            handRef,
+                            mapOf("userId" to uid, "sessionId" to sessionId, "createdAt" to FieldValue.serverTimestamp())
+                        )
+                        transaction.update(
+                            sessionRef,
+                            mapOf(
+                                "raisedHandsCount" to FieldValue.increment(1L),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }.await()
+            } else {
+                chatRef.set(
                     mapOf(
                         "sessionId" to sessionId,
                         "senderId" to uid,
                         "senderName" to cleanSender,
                         "body" to cleanBody,
-                        "raiseHandSignal" to raiseHandSignal,
+                        "raiseHandSignal" to false,
                         "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            if (raiseHandSignal) {
-                db.collection("live_tuner_sessions").document(sessionId).update(
-                    mapOf(
-                        "raisedHandsCount" to FieldValue.increment(1L),
-                        "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
             }
@@ -1913,15 +2015,36 @@ class MidadRepository(
 
     suspend fun rateLiveSession(sessionId: String, stars: Int): Result<Unit> =
         runCatchingMutation(OperationType.UPDATE, "live_tuner_sessions/$sessionId") {
-            requireUserId()
-            val safeStars = stars.coerceIn(1, 5).toDouble()
-            db.collection("live_tuner_sessions").document(sessionId).update(
-                mapOf(
-                    "ratingSum" to FieldValue.increment(safeStars),
-                    "ratingCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            val uid = requireUserId()
+            val safeStars = stars.coerceIn(1, 5)
+            val sessionRef = db.collection("live_tuner_sessions").document(sessionId)
+            val ratingRef = sessionRef.collection("ratings").document(uid)
+            db.runTransaction { transaction ->
+                val session = transaction.get(sessionRef)
+                val rating = transaction.get(ratingRef)
+                check(session.exists()) { "الجلسة غير موجودة." }
+                if (!rating.exists()) {
+                    val currentSum = (session.get("ratingSum") as? Number)?.toDouble() ?: 0.0
+                    val currentCount = (session.get("ratingCount") as? Number)?.toLong() ?: 0L
+                    transaction.set(
+                        ratingRef,
+                        mapOf(
+                            "userId" to uid,
+                            "sessionId" to sessionId,
+                            "stars" to safeStars,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    transaction.update(
+                        sessionRef,
+                        mapOf(
+                            "ratingSum" to currentSum + safeStars.toDouble(),
+                            "ratingCount" to currentCount + 1L,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+            }.await()
         }
 
     // --- HELPERS ---

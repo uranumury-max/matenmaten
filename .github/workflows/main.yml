@@ -3,7 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "maintenance/**"
 
 jobs:
   build:
@@ -13,13 +15,44 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Firestore test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run Firestore security rules tests
+        run: npm run test:firestore
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Generate temporary debug keystore
+      - name: Check for stable debug keystore secret
+        id: signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "has_stable_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_stable_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore stable debug keystore
+        if: steps.signing.outputs.has_stable_key == 'true'
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          test -s debug.keystore
+
+      - name: Generate temporary debug keystore when no secret is configured
+        if: steps.signing.outputs.has_stable_key == 'false'
         run: |
           keytool -genkeypair -v \
             -keystore debug.keystore \
@@ -31,6 +64,9 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug
