@@ -19,7 +19,7 @@ import androidx.room.RoomDatabase
         LocalLiveReminderEntity::class
     ],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class MidadDatabase : RoomDatabase() {
     abstract fun midadDao(): MidadDao
@@ -34,8 +34,7 @@ abstract class MidadDatabase : RoomDatabase() {
                     context.applicationContext,
                     MidadDatabase::class.java,
                     "matn_offline.db"
-                ).fallbackToDestructiveMigration(true)
-                    .build()
+                ).build()
                     .also { INSTANCE = it }
             }
         }
