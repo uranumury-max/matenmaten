@@ -327,7 +327,12 @@ service cloud.firestore {
                           incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'title', 'synopsis', 'workType', 'genre', 'genres', 'customTags', 'ageRating', 'status', 'coverKey', 'copyrightNotice', 'downloadPolicy', 'expectedChapters', 'published', 'antiCopyProtected', 'wordCount', 'chapterCount', 'hasAudioNarration', 'updatedAt'])) ||
                          (existing().published == true &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
-                          incoming().likesCount == existing().likesCount + 1) ||
+                          incoming().likesCount == existing().likesCount + 1 &&
+                          !exists(/databases/$(database)/documents/novels/$(novelId)/likes/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/novels/$(novelId)/likes/$(request.auth.uid)) &&
+                          getAfter(/databases/$(database)/documents/novels/$(novelId)/likes/$(request.auth.uid)).data.userId == request.auth.uid &&
+                          getAfter(/databases/$(database)/documents/novels/$(novelId)/likes/$(request.auth.uid)).data.novelId == novelId &&
+                          existing().authorId != request.auth.uid) ||
                          (existing().published == true &&
                           existing().authorId != request.auth.uid &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
@@ -337,6 +342,29 @@ service cloud.firestore {
                        );
 
       allow delete: if isSignedIn() && isValidId(novelId) && existing().authorId == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && userId == request.auth.uid &&
+                      existing().userId == request.auth.uid &&
+                      existing().novelId == novelId;
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidId(novelId) &&
+                         userId == request.auth.uid &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().novelId == novelId &&
+                         incoming().keys().hasAll(['userId', 'novelId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'novelId', 'createdAt']) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         get(/databases/$(database)/documents/novels/$(novelId)).data.published == true &&
+                         get(/databases/$(database)/documents/novels/$(novelId)).data.authorId != request.auth.uid &&
+                         getAfter(/databases/$(database)/documents/novels/$(novelId)).data.likesCount ==
+                           get(/databases/$(database)/documents/novels/$(novelId)).data.likesCount + 1;
+
+        allow update, delete: if false;
+      }
 
       match /chapters/{chapterId} {
         allow get: if isSignedIn() && isValidId(chapterId) && (existing().published == true || existing().authorId == request.auth.uid);
