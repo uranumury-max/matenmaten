@@ -336,9 +336,22 @@ service cloud.firestore {
                          (existing().published == true &&
                           existing().authorId != request.auth.uid &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+                          !exists(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.reviewerId == request.auth.uid &&
                           incoming().ratingCount == existing().get('ratingCount', 0) + 1 &&
-                          incoming().ratingSum >= existing().get('ratingSum', 0) + 1 &&
-                          incoming().ratingSum <= existing().get('ratingSum', 0) + 5)
+                          incoming().ratingSum == existing().get('ratingSum', 0) + getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars) ||
+                         (existing().published == true &&
+                          existing().authorId != request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'updatedAt']) &&
+                          exists(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.reviewerId == request.auth.uid &&
+                          getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.reviewerId == request.auth.uid &&
+                          incoming().ratingCount == existing().get('ratingCount', 0) &&
+                          incoming().ratingSum == existing().get('ratingSum', 0) +
+                            getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars -
+                            get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars)
                        );
 
       allow delete: if isSignedIn() && isValidId(novelId) && existing().authorId == request.auth.uid;
@@ -488,20 +501,76 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        (
                          (existing().hostId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['hostName', 'novelTitle', 'readingExcerpt', 'streamCategory', 'frequencyLabel', 'ambientPreset', 'listenersCount', 'liveActive', 'chatEnabled', 'scheduledAtMillis', 'isRecorded', 'raisedHandsCount', 'updatedAt'])) ||
+                          incoming().diff(existing()).affectedKeys().hasOnly(['hostName', 'novelTitle', 'readingExcerpt', 'streamCategory', 'frequencyLabel', 'ambientPreset', 'liveActive', 'chatEnabled', 'scheduledAtMillis', 'isRecorded', 'updatedAt'])) ||
                          (existing().liveActive == true &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['listenersCount', 'updatedAt']) &&
-                          incoming().listenersCount == existing().listenersCount + 1) ||
+                          incoming().listenersCount == existing().listenersCount + 1 &&
+                          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/listeners/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/listeners/$(request.auth.uid)) &&
+                          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/listeners/$(request.auth.uid)).data.userId == request.auth.uid) ||
                          (existing().liveActive == true &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['raisedHandsCount', 'updatedAt']) &&
-                          incoming().raisedHandsCount == existing().get('raisedHandsCount', 0) + 1) ||
+                          incoming().raisedHandsCount == existing().get('raisedHandsCount', 0) + 1 &&
+                          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/raised_hands/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/raised_hands/$(request.auth.uid)) &&
+                          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/raised_hands/$(request.auth.uid)).data.userId == request.auth.uid) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+                          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/ratings/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/ratings/$(request.auth.uid)) &&
+                          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/ratings/$(request.auth.uid)).data.userId == request.auth.uid &&
                           incoming().ratingCount == existing().get('ratingCount', 0) + 1 &&
-                          incoming().ratingSum >= existing().get('ratingSum', 0) + 1 &&
-                          incoming().ratingSum <= existing().get('ratingSum', 0) + 5)
+                          incoming().ratingSum == existing().get('ratingSum', 0) +
+                            getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/ratings/$(request.auth.uid)).data.stars)
                        );
 
       allow delete: if isSignedIn() && isValidId(sessionId) && existing().hostId == request.auth.uid;
+
+      match /listeners/{userId} {
+        allow get: if isSignedIn() && userId == request.auth.uid && existing().userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isSignedIn() && userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'sessionId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sessionId', 'createdAt']) &&
+          incoming().userId == request.auth.uid && incoming().sessionId == sessionId &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.liveActive == true &&
+          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/listeners/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.listenersCount ==
+            get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.listenersCount + 1;
+        allow update, delete: if false;
+      }
+
+      match /raised_hands/{userId} {
+        allow get: if isSignedIn() && userId == request.auth.uid && existing().userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isSignedIn() && userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'sessionId', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sessionId', 'createdAt']) &&
+          incoming().userId == request.auth.uid && incoming().sessionId == sessionId &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.liveActive == true &&
+          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/raised_hands/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.raisedHandsCount ==
+            get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.get('raisedHandsCount', 0) + 1;
+        allow update, delete: if false;
+      }
+
+      match /ratings/{userId} {
+        allow get: if isSignedIn() && userId == request.auth.uid && existing().userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isSignedIn() && userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'sessionId', 'stars', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sessionId', 'stars', 'createdAt']) &&
+          incoming().userId == request.auth.uid && incoming().sessionId == sessionId &&
+          incoming().stars is int && incoming().stars >= 1 && incoming().stars <= 5 &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+          !exists(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)/ratings/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.ratingCount ==
+            get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.get('ratingCount', 0) + 1 &&
+          getAfter(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.ratingSum ==
+            get(/databases/$(database)/documents/live_tuner_sessions/$(sessionId)).data.get('ratingSum', 0) + incoming().stars;
+        allow update, delete: if false;
+      }
 
       match /chat/{messageId} {
         allow get: if isSignedIn() && isValidId(sessionId) && isValidId(messageId) && existing().sessionId == sessionId;
