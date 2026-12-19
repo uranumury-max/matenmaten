@@ -19,6 +19,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Configure Firebase for Android
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$FIREBASE_GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::Missing GitHub Actions secret FIREBASE_GOOGLE_SERVICES_JSON. Add the Firebase Android google-services.json contents as this secret."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > app/google-services.json
+          jq -e '.project_info.project_id and any(.client[]; .client_info.android_client_info.package_name == "com.aistudio.midad.krxmpz")' app/google-services.json >/dev/null || {
+            echo "::error::The Firebase config is invalid or does not contain Android package com.aistudio.midad.krxmpz."
+            exit 1
+          }
+
       - name: Generate temporary debug keystore
         run: |
           keytool -genkeypair -v \
@@ -28,16 +42,6 @@ jobs:
             -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
-      - name: Add placeholder default_web_client_id for debug build
-        run: |
-          mkdir -p app/src/main/res/values
-          cat << 'EOF' > app/src/main/res/values/firebase_fallback.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-            <string name="default_web_client_id" translatable="false">placeholder-web-client-id</string>
-          </resources>
-          EOF
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
