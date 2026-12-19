@@ -29,16 +29,6 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Add placeholder default_web_client_id for debug build
-        run: |
-          mkdir -p app/src/main/res/values
-          cat << 'EOF' > app/src/main/res/values/firebase_fallback.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-            <string name="default_web_client_id" translatable="false">placeholder-web-client-id</string>
-          </resources>
-          EOF
-
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
