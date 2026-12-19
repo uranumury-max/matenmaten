@@ -135,6 +135,52 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     })
   );
 
+  // A like and its counter increment must be one atomic operation.
+  const likeBatch = bobDb.batch();
+  const novelRef = bobDb.collection("novels").doc("novel_1");
+  likeBatch.set(novelRef.collection("likes").doc(BOB_UID), {
+    userId: BOB_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 1000),
+  });
+  likeBatch.update(novelRef, {
+    likesCount: 1,
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  await assertSucceeds(likeBatch.commit());
+
+  // A second like from the same user, or a naked counter increment, is rejected.
+  const repeatedLikeBatch = bobDb.batch();
+  repeatedLikeBatch.set(novelRef.collection("likes").doc(BOB_UID), {
+    userId: BOB_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 500),
+  });
+  repeatedLikeBatch.update(novelRef, {
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  });
+  await assertFails(repeatedLikeBatch.commit());
+
+  await assertFails(novelRef.update({
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  }));
+
+  // The author cannot like their own work.
+  const authorLikeBatch = aliceDb.batch();
+  const authorNovelRef = aliceDb.collection("novels").doc("novel_1");
+  authorLikeBatch.set(authorNovelRef.collection("likes").doc(ALICE_UID), {
+    userId: ALICE_UID,
+    novelId: "novel_1",
+    createdAt: new Date(Date.now() - 500),
+  });
+  authorLikeBatch.update(authorNovelRef, {
+    likesCount: 2,
+    updatedAt: new Date(Date.now() - 500),
+  });
+  await assertFails(authorLikeBatch.commit());
+
   // Author cannot review own novel (anti-cheat)
   await assertFails(
     aliceDb.collection("novels").doc("novel_1").collection("reviews").doc(ALICE_UID).set({
