@@ -1235,13 +1235,42 @@ class MidadRepository(
 
     suspend fun likeNovel(novel: Novel): Result<Unit> {
         return runCatchingMutation(OperationType.UPDATE, "novels/${novel.id}") {
-            requireUserId()
-            db.collection("novels").document(novel.id).update(
-                mapOf(
-                    "likesCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
+            val uid = requireUserId()
+            val novelRef = db.collection("novels").document(novel.id)
+            val likeRef = novelRef.collection("likes").document(uid)
+
+            db.runTransaction { transaction ->
+                val novelSnapshot = transaction.get(novelRef)
+                val existingLike = transaction.get(likeRef)
+
+                check(novelSnapshot.exists() && novelSnapshot.getBoolean("published") == true) {
+                    "هذا العمل غير متاح للإعجاب."
+                }
+                check(novelSnapshot.getString("authorId") != uid) {
+                    "لا يمكنك الإعجاب بعملك."
+                }
+
+                // A repeated tap is idempotent: one user can contribute only one like.
+                if (existingLike.exists()) {
+                    return@runTransaction
+                }
+
+                transaction.set(
+                    likeRef,
+                    mapOf(
+                        "userId" to uid,
+                        "novelId" to novel.id,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            ).await()
+                transaction.update(
+                    novelRef,
+                    mapOf(
+                        "likesCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
         }
     }
 
