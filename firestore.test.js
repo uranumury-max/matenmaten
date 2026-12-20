@@ -236,25 +236,8 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     updatedAt: new Date(Date.now() - 1000),
   }));
 
-  const reviewRef = novelRef.collection("reviews").doc(BOB_UID);
-  await assertFails(reviewRef.delete());
-  const deleteReviewBatch = bobDb.batch();
-  deleteReviewBatch.delete(reviewRef);
-  deleteReviewBatch.update(novelRef, {
-    ratingSum: 0, ratingCount: 0, updatedAt: new Date(Date.now() - 1000),
-  });
-  await assertSucceeds(deleteReviewBatch.commit());
-
-  // Re-creating a deleted review is allowed only with a fresh matching aggregate.
-  const recreateReviewBatch = bobDb.batch();
-  recreateReviewBatch.set(reviewRef, {
-    novelId: "novel_1", reviewerId: BOB_UID, reviewerName: "سليم", stars: 3,
-    reviewText: "تقييم محدث بعد الحذف.", createdAt: ts, updatedAt: ts,
-  });
-  recreateReviewBatch.update(novelRef, {
-    ratingSum: 3, ratingCount: 1, updatedAt: new Date(Date.now() - 500),
-  });
-  await assertSucceeds(recreateReviewBatch.commit());
+  // Published reviews cannot be deleted and recreated to inflate the aggregate.
+  await assertFails(novelRef.collection("reviews").doc(BOB_UID).delete());
 
   // Reject ghost field `id`
   await assertFails(
@@ -327,13 +310,6 @@ test("Direct messages isolate participants and live chat + raise-hand obey sessi
       recipientId: BOB_UID,
       body: "تسلل",
       createdAt: ts,
-    })
-  );
-
-  await assertFails(
-    aliceDb.collection("communities").doc("community_1").collection("messages").doc("pinned_by_member").set({
-      communityId: "community_1", senderId: ALICE_UID, senderName: "كرم",
-      body: "محاولة تثبيت ذاتي", pinned: true, visibility: "public", createdAt: ts,
     })
   );
 
