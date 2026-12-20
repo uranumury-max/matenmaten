@@ -2,31 +2,31 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Light Theme — Cotton Paper, Iron-Gall Ink, Brass Gold & Jade Patina
-val InkNavy = Color(0xFF162336)
-val ParchmentLight = Color(0xFFFAF7F0)
-val CreamSurface = Color(0xFFF3ECE0)
-val WarmSand = Color(0xFFE9DFCD)
-val BurnishedGold = Color(0xFFB3762D)
-val GoldContainerLight = Color(0xFFF4E4CA)
-val EmeraldTeal = Color(0xFF1D5B53)
-val EmeraldContainerLight = Color(0xFFD5EAE6)
-val InkTextLight = Color(0xFF191D26)
-val MutedInkLight = Color(0xFF5D6270)
-val OutlineLight = Color(0xFFD6C9B2)
+// Paper and ink: restrained neutrals carry the interface; brass is reserved for emphasis.
+val InkNavy = Color(0xFF1B2938)
+val ParchmentLight = Color(0xFFFAF8F3)
+val CreamSurface = Color(0xFFF2F0E9)
+val WarmSand = Color(0xFFE7E4DC)
+val BurnishedGold = Color(0xFF9A6A2E)
+val GoldContainerLight = Color(0xFFECE7DD)
+val QuietBlueLight = Color(0xFF536A80)
+val QuietBlueContainerLight = Color(0xFFE2E8EE)
+val InkTextLight = Color(0xFF1B2027)
+val MutedInkLight = Color(0xFF626A73)
+val OutlineLight = Color(0xFFD5D2CA)
 
-// Dark Theme — Obsidian Inkwell, Midnight Folio & Illuminated Gold Leaf
-val MidnightInk = Color(0xFF0B101B)
-val VelvetSlate = Color(0xFF131B2B)
-val ElevatedSlate = Color(0xFF1B263B)
-val WarmGold = Color(0xFFE4B26D)
-val GoldContainerDark = Color(0xFF3A2A17)
-val EmeraldMist = Color(0xFF58B0A3)
-val EmeraldContainerDark = Color(0xFF153632)
-val SoftParchmentText = Color(0xFFF2ECE1)
-val MutedSlateText = Color(0xFFA5B0C4)
-val OutlineDark = Color(0xFF28354D)
+// Dark surfaces use layered graphite-blue rather than a decorative gold/teal pairing.
+val MidnightInk = Color(0xFF10151D)
+val VelvetSlate = Color(0xFF171F2A)
+val ElevatedSlate = Color(0xFF202B38)
+val WarmGold = Color(0xFFD5AD72)
+val GoldContainerDark = Color(0xFF30291F)
+val QuietBlue = Color(0xFF8999AA)
+val QuietBlueContainerDark = Color(0xFF273341)
+val SoftParchmentText = Color(0xFFF0EEE8)
+val MutedSlateText = Color(0xFFADB6C1)
+val OutlineDark = Color(0xFF303B48)
 
-// Semantic & Editorial Rubric Accents
+// Semantic states
 val CrimsonShield = Color(0xFFB83B35)
-val SageSync = Color(0xFF2E8B57)
+val SageSync = Color(0xFF668A78)
