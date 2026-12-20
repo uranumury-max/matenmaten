@@ -149,6 +149,21 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     })
   );
 
+  // A published chapter must remain hidden while its parent novel is unpublished.
+  await aliceDb.collection("novels").doc("novel_private").set({
+    authorId: ALICE_UID, authorName: "كرم", title: "مخطوطة خاصة", synopsis: "",
+    genre: "أدب", coverKey: "private_cover", published: false,
+    antiCopyProtected: false, wordCount: 20, chapterCount: 1, likesCount: 0,
+    createdAt: ts, updatedAt: ts,
+  });
+  await aliceDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").set({
+    novelId: "novel_private", authorId: ALICE_UID, chapterNumber: 1,
+    title: "الفصل الأول", content: "نص الفصل الخاص", published: true,
+    antiCopyProtected: false, wordCount: 20, createdAt: ts, updatedAt: ts,
+  });
+  await assertSucceeds(aliceDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").get());
+  await assertFails(bobDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").get());
+
   // A like and its counter increment must be one atomic operation.
   const likeBatch = bobDb.batch();
   const novelRef = bobDb.collection("novels").doc("novel_1");
