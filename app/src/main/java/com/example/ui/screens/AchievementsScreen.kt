@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Create
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material3.Card
@@ -62,7 +61,7 @@ fun AchievementsScreen(
                 Text("إنجازاتي", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
                 Text("مسارك في القراءة والكتابة داخل متن", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+            Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         androidx.compose.foundation.lazy.LazyColumn(
@@ -119,7 +118,7 @@ fun AchievementsScreen(
                             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
                             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(listOf("بداية الرحلة", "قارئ مواظب", "صاحب أثر", "قلم راسخ")[index], fontWeight = FontWeight.SemiBold)
                                 Text("$threshold XP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
