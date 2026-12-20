@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
@@ -76,6 +77,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -221,6 +224,7 @@ fun WriteScreen(
     }
     var chapterTitle by remember(selectedNovel?.id) { mutableStateOf("") }
     var chapterContentField by remember(selectedNovel?.id) { mutableStateOf(TextFieldValue("")) }
+    val chapterContentFocusRequester = remember { FocusRequester() }
     val chapterContent = chapterContentField.text
     var charsPerPage by remember { mutableLongStateOf(1200L) }
     var chapterPublished by remember { mutableStateOf(true) }
@@ -722,6 +726,20 @@ fun WriteScreen(
                             item {
                                 IconButton(
                                     onClick = {
+                                        setContentProgrammatic(chapterContent)
+                                        chapterContentFocusRequester.requestFocus()
+                                    },
+                                    modifier = Modifier.testTag("write_return_to_last_line")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "العودة إلى آخر سطر"
+                                    )
+                                }
+                            }
+                            item {
+                                IconButton(
+                                    onClick = {
                                         if (undoHistory.isNotEmpty()) {
                                             redoHistory.add(chapterContent)
                                             setContentProgrammatic(undoHistory.removeAt(undoHistory.lastIndex))
@@ -769,6 +787,7 @@ fun WriteScreen(
                         label = { Text("متن الفصل") },
                         minLines = if (hideSurroundings) 13 else 8,
                         modifier = Modifier
+                            .focusRequester(chapterContentFocusRequester)
                             .fillMaxWidth()
                             .testTag("write_chapter_content_input"),
                         shape = RoundedCornerShape(10.dp)
