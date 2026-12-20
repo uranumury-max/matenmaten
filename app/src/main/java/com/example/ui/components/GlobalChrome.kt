@@ -361,7 +361,7 @@ fun MainNavEdgeDrawer(
     val arabicOrdinals = remember { listOf("٠١", "٠٢", "٠٣", "٠٤", "٠٥", "٠٦") }
 
     BackHandler(enabled = isOpen) {
-        closeDraftDrawer()
+        onToggleOpen(false)
     }
 
     var dragPullPx by remember { mutableFloatStateOf(0f) }
@@ -394,7 +394,7 @@ fun MainNavEdgeDrawer(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                    .clickable { closeDraftDrawer() }
+                    .clickable { onToggleOpen(false) }
             )
         }
 
@@ -547,7 +547,7 @@ fun MainNavEdgeDrawer(
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             if (dragAmount < -28f) {
-                                closeDraftDrawer()
+                                onToggleOpen(false)
                             }
                         }
                     }
@@ -599,7 +599,7 @@ fun MainNavEdgeDrawer(
                         }
 
                         IconButton(
-                            onClick = { closeDraftDrawer() },
+                            onClick = { onToggleOpen(false) },
                             modifier = Modifier.testTag("main_nav_close_btn")
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = strings.closeDrawerDesc)
@@ -638,7 +638,7 @@ fun MainNavEdgeDrawer(
                                     )
                                     .clickable {
                                         onSelectTab(tab)
-                                        closeDraftDrawer()
+                                        onToggleOpen(false)
                                     }
                                     .testTag("nav_drawer_${tab.route}")
                             ) {
@@ -708,7 +708,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    closeDraftDrawer()
+                                    onToggleOpen(false)
                                     onOpenOverlay(AppOverlayDestination.NOTIFICATIONS)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -735,7 +735,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    closeDraftDrawer()
+                                    onToggleOpen(false)
                                     onOpenOverlay(AppOverlayDestination.ECOSYSTEM_HUB)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -754,7 +754,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    closeDraftDrawer()
+                                    onToggleOpen(false)
                                     onOpenOverlay(AppOverlayDestination.PROFILE_SETTINGS)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
