@@ -145,53 +145,27 @@ fun WorkAgeRatingBadge(
 }
 
 /**
- * Hairline manuscript divider with a centered editorial diamond ("✦").
+ * Quiet hairline used to separate editorial sections without decorative ornaments.
  */
 @Composable
 fun MatnArabesqueRule(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.tertiary
+    color: Color = MaterialTheme.colorScheme.outline
 ) {
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(10.dp)
+            .height(1.dp)
     ) {
-        val midY = size.height / 2f
-        val midX = size.width / 2f
-        val diamondR = 3.2.dp.toPx()
-        val gap = 9.dp.toPx()
-
-        if (midX - gap > 0f) {
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, color.copy(alpha = 0.45f)),
-                    startX = 0f,
-                    endX = midX - gap
-                ),
-                start = Offset(0f, midY),
-                end = Offset(midX - gap, midY),
-                strokeWidth = 0.85.dp.toPx()
-            )
-            drawLine(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(color.copy(alpha = 0.45f), Color.Transparent),
-                    startX = midX + gap,
-                    endX = size.width
-                ),
-                start = Offset(midX + gap, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = 0.85.dp.toPx()
-            )
-        }
-        val diamond = Path().apply {
-            moveTo(midX, midY - diamondR)
-            lineTo(midX + diamondR, midY)
-            lineTo(midX, midY + diamondR)
-            lineTo(midX - diamondR, midY)
-            close()
-        }
-        drawPath(path = diamond, color = color.copy(alpha = 0.82f))
+        val centerY = size.height / 2f
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, color.copy(alpha = 0.48f), Color.Transparent)
+            ),
+            start = Offset(0f, centerY),
+            end = Offset(size.width, centerY),
+            strokeWidth = 0.7.dp.toPx()
+        )
     }
 }
 
