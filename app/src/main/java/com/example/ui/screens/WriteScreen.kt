@@ -876,6 +876,12 @@ fun WriteScreen(
                     ) {
                         Button(
                             onClick = {
+                                val finalChapterAudioPath = if (isRecordingAudio) {
+                                    voiceRecorder.stopRecording().also { isRecordingAudio = false }
+                                } else {
+                                    chapterAudioPath
+                                }
+                                chapterAudioPath = finalChapterAudioPath
                                 onSaveChapter(
                                     selectedNovel,
                                     editingChapterId,
@@ -884,7 +890,7 @@ fun WriteScreen(
                                     chapterContent,
                                     charsPerPage,
                                     chapterPublished,
-                                    chapterAudioPath
+                                    finalChapterAudioPath
                                 )
                             },
                             enabled = chapterTitle.isNotBlank() && chapterContent.isNotBlank(),
