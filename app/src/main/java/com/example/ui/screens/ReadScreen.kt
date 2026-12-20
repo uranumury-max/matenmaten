@@ -678,7 +678,11 @@ fun ReadScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 WorkAgeRatingBadge(ageRatingKey = activeNovel.ageRating)
                                 Text(
-                                    text = "${activeNovel.status} • ★ ${String.format("%.1f", activeNovel.averageRating)}",
+                                    text = if (activeNovel.ratingCount > 0L) {
+                                        "${activeNovel.status} • ★ ${String.format("%.1f", activeNovel.averageRating)}"
+                                    } else {
+                                        "${activeNovel.status} • لا تقييمات بعد"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
