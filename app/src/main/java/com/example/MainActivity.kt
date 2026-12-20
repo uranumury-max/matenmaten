@@ -80,6 +80,7 @@ import com.example.ui.components.MatnBackgroundAudioBanner
 import com.example.ui.components.MatnSignatureFooter
 import com.example.ui.components.PullOutSideDrawerOverlay
 import com.example.ui.screens.CommunitiesScreen
+import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.EcosystemHubOverlay
 import com.example.ui.screens.ExploreScreen
 import com.example.ui.screens.LeaderboardScreen
@@ -455,7 +456,14 @@ fun MatnAuthenticatedShell(
                                 signOut(credentialManager, scope)
                             }
                         },
-                        onReverifyAge = { triggerAutoAgeDetection(forceReverify = true) }
+                        onReverifyAge = { triggerAutoAgeDetection(forceReverify = true) },
+                        onOpenAchievements = { viewModel.openOverlay(AppOverlayDestination.ACHIEVEMENTS) }
+                    )
+
+                    AppOverlayDestination.ACHIEVEMENTS -> AchievementsScreen(
+                        profile = profile,
+                        isGuestMode = isGuestMode,
+                        onBack = { viewModel.openOverlay(AppOverlayDestination.PROFILE_SETTINGS) }
                     )
 
                     AppOverlayDestination.NOTIFICATIONS -> NotificationsOverlay(
