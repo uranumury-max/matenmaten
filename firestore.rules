@@ -165,6 +165,9 @@ service cloud.firestore {
              data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
              (!('sharedNovelTitle' in data) || (data.sharedNovelTitle is string && data.sharedNovelTitle.size() <= 120)) &&
+             data.senderId != data.recipientId &&
+             data.participantIds.hasAll([data.senderId, data.recipientId]) &&
+             (data.threadId == data.senderId + '_' + data.recipientId || data.threadId == data.recipientId + '_' + data.senderId) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
