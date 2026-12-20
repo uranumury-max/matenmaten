@@ -150,6 +150,9 @@ service cloud.firestore {
              (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 140)) &&
              (!('pinned' in data) || data.pinned is bool) &&
              data.visibility == 'public' &&
+             data.senderId != data.recipientId &&
+             data.participantIds.hasAll([data.senderId, data.recipientId]) &&
+             (data.threadId == data.senderId + '_' + data.recipientId || data.threadId == data.recipientId + '_' + data.senderId) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -162,6 +165,9 @@ service cloud.firestore {
              data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
              (!('sharedNovelTitle' in data) || (data.sharedNovelTitle is string && data.sharedNovelTitle.size() <= 120)) &&
+             data.senderId != data.recipientId &&
+             data.participantIds.hasAll([data.senderId, data.recipientId]) &&
+             (data.threadId == data.senderId + '_' + data.recipientId || data.threadId == data.recipientId + '_' + data.senderId) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -380,8 +386,12 @@ service cloud.firestore {
       }
 
       match /chapters/{chapterId} {
-        allow get: if isSignedIn() && isValidId(chapterId) && (existing().published == true || existing().authorId == request.auth.uid);
-        allow list: if isSignedIn() && (existing().published == true || existing().authorId == request.auth.uid);
+        allow get: if isSignedIn() && isValidId(chapterId) &&
+                      ((existing().published == true && get(/databases/$(database)/documents/novels/$(novelId)).data.published == true) ||
+                       existing().authorId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       ((existing().published == true && get(/databases/$(database)/documents/novels/$(novelId)).data.published == true) ||
+                        existing().authorId == request.auth.uid);
 
         allow create: if isSignedIn() &&
                          isValidId(chapterId) &&
@@ -431,7 +441,7 @@ service cloud.firestore {
                             incoming().diff(existing()).affectedKeys().hasOnly(['authorReply', 'updatedAt']))
                          );
 
-        allow delete: if isSignedIn() && isValidId(reviewId) && existing().reviewerId == request.auth.uid;
+        allow delete: if false; // Reviews are immutable after publication; edits update the existing review.
       }
     }
 

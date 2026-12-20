@@ -8,6 +8,7 @@ on:
       - "maintenance/**"
       - "fix/**"
       - "design/**"
+      - "security/**"
 
 jobs:
   build:
