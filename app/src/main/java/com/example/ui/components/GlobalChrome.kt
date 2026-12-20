@@ -848,7 +848,7 @@ fun PullOutSideDrawerOverlay(
             ideaVoicePath = voiceRecorder.stopRecording()
             isRecordingVoice = false
         }
-        closeDraftDrawer()
+        onToggleOpen(false)
     }
     var activeFilterFolder by remember { mutableStateOf("الكل") }
     var selectedTargetNovel by remember(authorNovels) { mutableStateOf(authorNovels.firstOrNull()) }
