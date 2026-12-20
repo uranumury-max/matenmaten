@@ -361,7 +361,7 @@ fun MainNavEdgeDrawer(
     val arabicOrdinals = remember { listOf("٠١", "٠٢", "٠٣", "٠٤", "٠٥", "٠٦") }
 
     BackHandler(enabled = isOpen) {
-        onToggleOpen(false)
+        closeDraftDrawer()
     }
 
     var dragPullPx by remember { mutableFloatStateOf(0f) }
@@ -394,7 +394,7 @@ fun MainNavEdgeDrawer(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                    .clickable { onToggleOpen(false) }
+                    .clickable { closeDraftDrawer() }
             )
         }
 
@@ -547,7 +547,7 @@ fun MainNavEdgeDrawer(
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             if (dragAmount < -28f) {
-                                onToggleOpen(false)
+                                closeDraftDrawer()
                             }
                         }
                     }
@@ -599,7 +599,7 @@ fun MainNavEdgeDrawer(
                         }
 
                         IconButton(
-                            onClick = { onToggleOpen(false) },
+                            onClick = { closeDraftDrawer() },
                             modifier = Modifier.testTag("main_nav_close_btn")
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = strings.closeDrawerDesc)
@@ -638,7 +638,7 @@ fun MainNavEdgeDrawer(
                                     )
                                     .clickable {
                                         onSelectTab(tab)
-                                        onToggleOpen(false)
+                                        closeDraftDrawer()
                                     }
                                     .testTag("nav_drawer_${tab.route}")
                             ) {
@@ -708,7 +708,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    onToggleOpen(false)
+                                    closeDraftDrawer()
                                     onOpenOverlay(AppOverlayDestination.NOTIFICATIONS)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -735,7 +735,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    onToggleOpen(false)
+                                    closeDraftDrawer()
                                     onOpenOverlay(AppOverlayDestination.ECOSYSTEM_HUB)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -754,7 +754,7 @@ fun MainNavEdgeDrawer(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
-                                    onToggleOpen(false)
+                                    closeDraftDrawer()
                                     onOpenOverlay(AppOverlayDestination.PROFILE_SETTINGS)
                                 }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -848,7 +848,7 @@ fun PullOutSideDrawerOverlay(
             ideaVoicePath = voiceRecorder.stopRecording()
             isRecordingVoice = false
         }
-        onToggleOpen(false)
+        closeDraftDrawer()
     }
     var activeFilterFolder by remember { mutableStateOf("الكل") }
     var selectedTargetNovel by remember(authorNovels) { mutableStateOf(authorNovels.firstOrNull()) }
@@ -869,7 +869,7 @@ fun PullOutSideDrawerOverlay(
     }
 
     BackHandler(enabled = isOpen) {
-        onToggleOpen(false)
+        closeDraftDrawer()
     }
 
     var dragPullPx by remember { mutableFloatStateOf(0f) }
@@ -902,7 +902,7 @@ fun PullOutSideDrawerOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                    .clickable { onToggleOpen(false) }
+                    .clickable { closeDraftDrawer() }
             )
         }
 
@@ -1045,7 +1045,7 @@ fun PullOutSideDrawerOverlay(
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             if (dragAmount > 28f) {
-                                onToggleOpen(false)
+                                closeDraftDrawer()
                             }
                         }
                     }
@@ -1068,7 +1068,7 @@ fun PullOutSideDrawerOverlay(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             IconButton(
-                                onClick = { onToggleOpen(false) },
+                                onClick = { closeDraftDrawer() },
                                 modifier = Modifier.testTag("side_drawer_handle_close")
                             ) {
                                 Icon(
@@ -1093,7 +1093,7 @@ fun PullOutSideDrawerOverlay(
                             }
                         }
 
-                        IconButton(onClick = { onToggleOpen(false) }) {
+                        IconButton(onClick = { closeDraftDrawer() }) {
                             Icon(Icons.Rounded.Close, contentDescription = strings.closeDrawerDesc)
                         }
                     }
