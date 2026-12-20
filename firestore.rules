@@ -148,7 +148,7 @@ service cloud.firestore {
              (!('channel' in data) || (data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 40)) &&
              (!('chapterNumber' in data) || (data.chapterNumber is int && data.chapterNumber >= 0 && data.chapterNumber <= 10000)) &&
              (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 140)) &&
-             (!('pinned' in data) || data.pinned is bool) &&
+             (!('pinned' in data) || data.pinned == false) &&
              data.visibility == 'public' &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
@@ -162,6 +162,9 @@ service cloud.firestore {
              data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
              data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
              (!('sharedNovelTitle' in data) || (data.sharedNovelTitle is string && data.sharedNovelTitle.size() <= 120)) &&
+             data.senderId != data.recipientId &&
+             data.participantIds.hasAll([data.senderId, data.recipientId]) &&
+             (data.threadId == data.senderId + '_' + data.recipientId || data.threadId == data.recipientId + '_' + data.senderId) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -213,14 +216,16 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'penName', 'role', 'darkMode', 'wordsWritten', 'chaptersRead', 'points', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'createdAt', 'updatedAt']) &&
-                       isValidUserProfile(incoming());
+                       isValidUserProfile(incoming()) &&
+                       incoming().wordsWritten == 0 && incoming().chaptersRead == 0 && incoming().points == 0 &&
+                       (!('reputation' in incoming()) || incoming().reputation == 0);
 
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        isValidUserProfile(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -293,14 +298,17 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'publicVisible', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'createdAt', 'updatedAt']) &&
-                       isValidLeaderboardEntry(incoming());
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().wordsWritten == 0 && incoming().chaptersRead == 0 && incoming().points == 0 &&
+                       (!('reputation' in incoming()) || incoming().reputation == 0) &&
+                       (!('reviewsCount' in incoming()) || incoming().reviewsCount == 0);
 
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        isValidLeaderboardEntry(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'publicVisible', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }
@@ -351,6 +359,16 @@ service cloud.firestore {
                           incoming().ratingCount == existing().get('ratingCount', 0) &&
                           incoming().ratingSum == existing().get('ratingSum', 0) +
                             getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars -
+                            get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars) ||
+                         (existing().published == true &&
+                          existing().authorId != request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+                          exists(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          !existsAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
+                          get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.reviewerId == request.auth.uid &&
+                          existing().get('ratingCount', 0) > 0 &&
+                          incoming().ratingCount == existing().get('ratingCount', 0) - 1 &&
+                          incoming().ratingSum == existing().get('ratingSum', 0) -
                             get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars)
                        );
 
@@ -380,8 +398,12 @@ service cloud.firestore {
       }
 
       match /chapters/{chapterId} {
-        allow get: if isSignedIn() && isValidId(chapterId) && (existing().published == true || existing().authorId == request.auth.uid);
-        allow list: if isSignedIn() && (existing().published == true || existing().authorId == request.auth.uid);
+        allow get: if isSignedIn() && isValidId(chapterId) &&
+                      ((existing().published == true && get(/databases/$(database)/documents/novels/$(novelId)).data.published == true) ||
+                       existing().authorId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       ((existing().published == true && get(/databases/$(database)/documents/novels/$(novelId)).data.published == true) ||
+                        existing().authorId == request.auth.uid);
 
         allow create: if isSignedIn() &&
                          isValidId(chapterId) &&
@@ -431,7 +453,12 @@ service cloud.firestore {
                             incoming().diff(existing()).affectedKeys().hasOnly(['authorReply', 'updatedAt']))
                          );
 
-        allow delete: if isSignedIn() && isValidId(reviewId) && existing().reviewerId == request.auth.uid;
+        allow delete: if isSignedIn() && isValidId(reviewId) &&
+                         existing().reviewerId == request.auth.uid &&
+                         getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ratingCount ==
+                           get(/databases/$(database)/documents/novels/$(novelId)).data.get('ratingCount', 0) - 1 &&
+                         getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ratingSum ==
+                           get(/databases/$(database)/documents/novels/$(novelId)).data.get('ratingSum', 0) - existing().stars;
       }
     }
 
