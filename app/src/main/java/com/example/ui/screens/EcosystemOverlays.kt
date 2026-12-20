@@ -102,7 +102,8 @@ fun ProfileSettingsOverlay(
     onClearExportPreview: () -> Unit,
     onDeleteCloudData: () -> Unit,
     onSignOut: () -> Unit,
-    onReverifyAge: () -> Unit = {}
+    onReverifyAge: () -> Unit = {},
+    onOpenAchievements: () -> Unit = {}
 ) {
     val strings = LocalMatnStrings.current
     BackHandler(onBack = onBack)
@@ -313,6 +314,15 @@ fun ProfileSettingsOverlay(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("حفظ إعدادات الحساب")
+                }
+                OutlinedButton(
+                    onClick = onOpenAchievements,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("إنجازاتي ونقاط الخبرة")
                 }
                 HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             }
