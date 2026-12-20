@@ -66,16 +66,22 @@ test("User profile, reader notes, and QuickDraft writer ideas enforce owner isol
       bio: "روائي وقارئ",
       minorSafetyMode: false,
       birthYear: 1998,
-      wordsWritten: 120,
-      chaptersRead: 3,
-      points: 200,
-      reputation: 40,
+      wordsWritten: 0,
+      chaptersRead: 0,
+      points: 0,
+      reputation: 0,
       createdAt: ts,
       updatedAt: ts,
     })
   );
 
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).update({
+    points: 9999,
+    wordsWritten: 50000,
+    updatedAt: new Date(Date.now() - 1000),
+  }));
 
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("writer_ideas").doc("idea_1").set({
@@ -101,6 +107,14 @@ test("User profile, reader notes, and QuickDraft writer ideas enforce owner isol
 
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("reading_progress").get());
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("writer_ideas").get());
+
+  await assertSucceeds(aliceDb.collection("leaderboard").doc(ALICE_UID).set({
+    userId: ALICE_UID, penName: "كرم الشيخ", role: "both", wordsWritten: 0,
+    chaptersRead: 0, points: 0, publicVisible: true, createdAt: ts, updatedAt: ts,
+  }));
+  await assertFails(aliceDb.collection("leaderboard").doc(ALICE_UID).update({
+    points: 100000, updatedAt: new Date(Date.now() - 1000),
+  }));
 });
 
 test("Novels, reviews (no self-rating), and anti-shadow checks work properly", async () => {
@@ -219,6 +233,26 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     updatedAt: new Date(Date.now() - 1000),
   }));
 
+  const reviewRef = novelRef.collection("reviews").doc(BOB_UID);
+  await assertFails(reviewRef.delete());
+  const deleteReviewBatch = bobDb.batch();
+  deleteReviewBatch.delete(reviewRef);
+  deleteReviewBatch.update(novelRef, {
+    ratingSum: 0, ratingCount: 0, updatedAt: new Date(Date.now() - 1000),
+  });
+  await assertSucceeds(deleteReviewBatch.commit());
+
+  // Re-creating a deleted review is allowed only with a fresh matching aggregate.
+  const recreateReviewBatch = bobDb.batch();
+  recreateReviewBatch.set(reviewRef, {
+    novelId: "novel_1", reviewerId: BOB_UID, reviewerName: "سليم", stars: 3,
+    reviewText: "تقييم محدث بعد الحذف.", createdAt: ts, updatedAt: ts,
+  });
+  recreateReviewBatch.update(novelRef, {
+    ratingSum: 3, ratingCount: 1, updatedAt: new Date(Date.now() - 500),
+  });
+  await assertSucceeds(recreateReviewBatch.commit());
+
   // Reject ghost field `id`
   await assertFails(
     aliceDb.collection("novels").doc("novel_2").set({
@@ -270,6 +304,18 @@ test("Direct messages isolate participants and live chat + raise-hand obey sessi
     charlieDb.collection("dm_threads").doc(threadId).collection("messages").get()
   );
   await assertFails(
+    aliceDb.collection("dm_threads").doc("wrong_thread").collection("messages").doc("dm_bad").set({
+      threadId: "wrong_thread",
+      participantIds: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderName: "كرم",
+      recipientId: BOB_UID,
+      body: "معرّف محادثة غير مشتق من الطرفين",
+      createdAt: ts,
+    })
+  );
+
+  await assertFails(
     charlieDb.collection("dm_threads").doc(threadId).collection("messages").doc("dm_2").set({
       threadId,
       participantIds: [ALICE_UID, BOB_UID],
@@ -278,6 +324,13 @@ test("Direct messages isolate participants and live chat + raise-hand obey sessi
       recipientId: BOB_UID,
       body: "تسلل",
       createdAt: ts,
+    })
+  );
+
+  await assertFails(
+    aliceDb.collection("communities").doc("community_1").collection("messages").doc("pinned_by_member").set({
+      communityId: "community_1", senderId: ALICE_UID, senderName: "كرم",
+      body: "محاولة تثبيت ذاتي", pinned: true, visibility: "public", createdAt: ts,
     })
   );
 
