@@ -135,6 +135,21 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     })
   );
 
+  // A published chapter must remain hidden while its parent novel is unpublished.
+  await aliceDb.collection("novels").doc("novel_private").set({
+    authorId: ALICE_UID, authorName: "كرم", title: "مخطوطة خاصة", synopsis: "",
+    genre: "أدب", coverKey: "private_cover", published: false,
+    antiCopyProtected: false, wordCount: 20, chapterCount: 1, likesCount: 0,
+    createdAt: ts, updatedAt: ts,
+  });
+  await aliceDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").set({
+    novelId: "novel_private", authorId: ALICE_UID, chapterNumber: 1,
+    title: "الفصل الأول", content: "نص الفصل الخاص", published: true,
+    antiCopyProtected: false, wordCount: 20, createdAt: ts, updatedAt: ts,
+  });
+  await assertSucceeds(aliceDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").get());
+  await assertFails(bobDb.collection("novels").doc("novel_private").collection("chapters").doc("chapter_1").get());
+
   // A like and its counter increment must be one atomic operation.
   const likeBatch = bobDb.batch();
   const novelRef = bobDb.collection("novels").doc("novel_1");
@@ -219,6 +234,9 @@ test("Novels, reviews (no self-rating), and anti-shadow checks work properly", a
     updatedAt: new Date(Date.now() - 1000),
   }));
 
+  // Published reviews cannot be deleted and recreated to inflate the aggregate.
+  await assertFails(novelRef.collection("reviews").doc(BOB_UID).delete());
+
   // Reject ghost field `id`
   await assertFails(
     aliceDb.collection("novels").doc("novel_2").set({
@@ -269,6 +287,18 @@ test("Direct messages isolate participants and live chat + raise-hand obey sessi
   await assertFails(
     charlieDb.collection("dm_threads").doc(threadId).collection("messages").get()
   );
+  await assertFails(
+    aliceDb.collection("dm_threads").doc("wrong_thread").collection("messages").doc("dm_bad").set({
+      threadId: "wrong_thread",
+      participantIds: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderName: "كرم",
+      recipientId: BOB_UID,
+      body: "معرّف محادثة غير مشتق من الطرفين",
+      createdAt: ts,
+    })
+  );
+
   await assertFails(
     charlieDb.collection("dm_threads").doc(threadId).collection("messages").doc("dm_2").set({
       threadId,
