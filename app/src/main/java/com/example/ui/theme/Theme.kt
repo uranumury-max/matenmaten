@@ -14,13 +14,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 private val MidadDarkColorScheme = darkColorScheme(
-    primary = WarmGold,
+    primary = SoftParchmentText,
     onPrimary = MidnightInk,
-    primaryContainer = GoldContainerDark,
+    primaryContainer = ElevatedSlate,
     onPrimaryContainer = SoftParchmentText,
-    secondary = EmeraldMist,
+    secondary = QuietBlue,
     onSecondary = MidnightInk,
-    secondaryContainer = EmeraldContainerDark,
+    secondaryContainer = QuietBlueContainerDark,
     onSecondaryContainer = SoftParchmentText,
     tertiary = WarmGold,
     background = MidnightInk,
@@ -39,9 +39,9 @@ private val MidadLightColorScheme = lightColorScheme(
     onPrimary = ParchmentLight,
     primaryContainer = GoldContainerLight,
     onPrimaryContainer = InkNavy,
-    secondary = EmeraldTeal,
+    secondary = QuietBlueLight,
     onSecondary = Color.White,
-    secondaryContainer = EmeraldContainerLight,
+    secondaryContainer = QuietBlueContainerLight,
     onSecondaryContainer = InkNavy,
     tertiary = BurnishedGold,
     background = ParchmentLight,
@@ -55,7 +55,6 @@ private val MidadLightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
-// Architectural folio shapes — crisp, restrained radii avoiding bubbly template corners
 val MidadShapes = Shapes(
     small = RoundedCornerShape(6.dp),
     medium = RoundedCornerShape(10.dp),
