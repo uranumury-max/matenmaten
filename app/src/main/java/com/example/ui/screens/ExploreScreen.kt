@@ -170,7 +170,7 @@ fun ExploreScreen(
                     }
                 }
                 Text(
-                    text = "مكتبة حية للرواية والشعر والسرد الصوتي باكتشاف عادل للكتّاب الجدد",
+                    text = "أعمال منشورة للقراءة، مع بحث حسب العنوان أو اسم الكاتب.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -586,25 +586,26 @@ fun ExploreScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Star,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.tertiary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(
-                                                text = "${String.format("%.1f", novel.averageRating)} (${novel.chapterCount} ف)",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        val chapterLabel = when (novel.chapterCount) {
+                                            0L -> "لا توجد فصول"
+                                            1L -> "فصل واحد"
+                                            2L -> "فصلان"
+                                            in 3L..10L -> "${novel.chapterCount} فصول"
+                                            else -> "${novel.chapterCount} فصلًا"
                                         }
+                                        val ratingLabel = if (novel.ratingCount > 0L) {
+                                            "★ ${String.format("%.1f", novel.averageRating)} · ${novel.ratingCount} تقييم"
+                                        } else {
+                                            "لا توجد تقييمات"
+                                        }
+                                        Text(
+                                            text = "$chapterLabel · $ratingLabel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
 
                                         Spacer(Modifier.width(6.dp))
                                         Row(

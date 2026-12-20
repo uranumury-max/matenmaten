@@ -792,7 +792,7 @@ class MidadViewModel(
                 voicePath = voicePath
             )
             _statusBanner.value = if (result.isSuccess) {
-                "حُفظت المسودة السريعة وتزامنت سحابياً"
+                "حُفظت المسودة محلياً؛ وتزامنت بياناتها النصية سحابياً"
             } else {
                 "حُفظت المسودة محلياً أوفلاين"
             }

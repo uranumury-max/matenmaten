@@ -117,6 +117,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.audio.BackgroundAudioStatus
 import com.example.audio.MatnVoiceRecorder
+import com.example.audio.MatnAudioPlaybackService
 import com.example.data.model.AmbientPreset
 import com.example.data.model.AppOverlayDestination
 import com.example.data.model.MidadTab
@@ -841,6 +842,14 @@ fun PullOutSideDrawerOverlay(
     var ideaImageUri by remember { mutableStateOf<String?>(null) }
     var ideaVoicePath by remember { mutableStateOf<String?>(null) }
     var isRecordingVoice by remember { mutableStateOf(false) }
+
+    fun closeDraftDrawer() {
+        if (isRecordingVoice) {
+            ideaVoicePath = voiceRecorder.stopRecording()
+            isRecordingVoice = false
+        }
+        onToggleOpen(false)
+    }
     var activeFilterFolder by remember { mutableStateOf("الكل") }
     var selectedTargetNovel by remember(authorNovels) { mutableStateOf(authorNovels.firstOrNull()) }
 
@@ -860,7 +869,7 @@ fun PullOutSideDrawerOverlay(
     }
 
     BackHandler(enabled = isOpen) {
-        onToggleOpen(false)
+        closeDraftDrawer()
     }
 
     var dragPullPx by remember { mutableFloatStateOf(0f) }
@@ -893,7 +902,7 @@ fun PullOutSideDrawerOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                    .clickable { onToggleOpen(false) }
+                    .clickable { closeDraftDrawer() }
             )
         }
 
@@ -1036,7 +1045,7 @@ fun PullOutSideDrawerOverlay(
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { _, dragAmount ->
                             if (dragAmount > 28f) {
-                                onToggleOpen(false)
+                                closeDraftDrawer()
                             }
                         }
                     }
@@ -1059,7 +1068,7 @@ fun PullOutSideDrawerOverlay(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             IconButton(
-                                onClick = { onToggleOpen(false) },
+                                onClick = { closeDraftDrawer() },
                                 modifier = Modifier.testTag("side_drawer_handle_close")
                             ) {
                                 Icon(
@@ -1084,7 +1093,7 @@ fun PullOutSideDrawerOverlay(
                             }
                         }
 
-                        IconButton(onClick = { onToggleOpen(false) }) {
+                        IconButton(onClick = { closeDraftDrawer() }) {
                             Icon(Icons.Rounded.Close, contentDescription = strings.closeDrawerDesc)
                         }
                     }
@@ -1359,6 +1368,11 @@ fun PullOutSideDrawerOverlay(
                                 Button(
                                     onClick = {
                                         if (ideaTitle.isNotBlank() && ideaContent.isNotBlank()) {
+                                            val finalVoicePath = if (isRecordingVoice) {
+                                                voiceRecorder.stopRecording().also { isRecordingVoice = false }
+                                            } else {
+                                                ideaVoicePath
+                                            }
                                             onSaveWriterIdea(
                                                 ideaTitle,
                                                 ideaContent,
@@ -1367,7 +1381,7 @@ fun PullOutSideDrawerOverlay(
                                                 ideaTags,
                                                 ideaLink.takeIf { it.isNotBlank() },
                                                 ideaImageUri,
-                                                ideaVoicePath
+                                                finalVoicePath
                                             )
                                             ideaTitle = ""
                                             ideaContent = ""
@@ -1474,11 +1488,39 @@ fun PullOutSideDrawerOverlay(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (!idea.voicePath.isNullOrBlank()) {
-                                        Text(
-                                            text = "تسجيل صوتي مرفق",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.GraphicEq,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "تسجيل صوتي مرفق",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    MatnAudioPlaybackService.startPlayback(
+                                                        context = context,
+                                                        title = idea.title.ifBlank { "تسجيل من المسودة" },
+                                                        subtitle = "مسودة صوتية — متن",
+                                                        filePath = idea.voicePath
+                                                    )
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PlayArrow,
+                                                    contentDescription = "تشغيل التسجيل الصوتي",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
                                     }
                                     if (!idea.linkUrl.isNullOrBlank()) {
                                         Text(
