@@ -342,14 +342,14 @@ fun WriteScreen(
                             )
                             Column {
                                 Text(
-                                    text = "محترف الكاتب",
+                                    text = "مساحة الكتابة",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "تأليف منسّق • ترقيم تلقائي",
+                                    text = "اكتب فصلك، ثم نسّق النص كما تريد.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                     maxLines = 1,
@@ -835,13 +835,13 @@ fun WriteScreen(
                                     )
                                 }
                                 Text(
-                                    text = "كلمات: $wordCount (+$sessionDelta) • أحرف: $charCount",
+                                    text = "$wordCount كلمة • $charCount حرف",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
-                                text = "$totalPages ص",
+                                text = "صفحة $totalPages",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
