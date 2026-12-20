@@ -1368,6 +1368,11 @@ fun PullOutSideDrawerOverlay(
                                 Button(
                                     onClick = {
                                         if (ideaTitle.isNotBlank() && ideaContent.isNotBlank()) {
+                                            val finalVoicePath = if (isRecordingVoice) {
+                                                voiceRecorder.stopRecording().also { isRecordingVoice = false }
+                                            } else {
+                                                ideaVoicePath
+                                            }
                                             onSaveWriterIdea(
                                                 ideaTitle,
                                                 ideaContent,
@@ -1376,7 +1381,7 @@ fun PullOutSideDrawerOverlay(
                                                 ideaTags,
                                                 ideaLink.takeIf { it.isNotBlank() },
                                                 ideaImageUri,
-                                                ideaVoicePath
+                                                finalVoicePath
                                             )
                                             ideaTitle = ""
                                             ideaContent = ""
