@@ -30,6 +30,7 @@ enum class MidadTab(val route: String, val labelAr: String, val labelEn: String)
 enum class AppOverlayDestination {
     NONE,
     PROFILE_SETTINGS,
+    ACHIEVEMENTS,
     NOTIFICATIONS,
     ECOSYSTEM_HUB
 }
