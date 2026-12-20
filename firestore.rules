@@ -354,16 +354,6 @@ service cloud.firestore {
                           incoming().ratingCount == existing().get('ratingCount', 0) &&
                           incoming().ratingSum == existing().get('ratingSum', 0) +
                             getAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars -
-                            get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars) ||
-                         (existing().published == true &&
-                          existing().authorId != request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
-                          exists(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
-                          !existsAfter(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)) &&
-                          get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.reviewerId == request.auth.uid &&
-                          existing().get('ratingCount', 0) > 0 &&
-                          incoming().ratingCount == existing().get('ratingCount', 0) - 1 &&
-                          incoming().ratingSum == existing().get('ratingSum', 0) -
                             get(/databases/$(database)/documents/novels/$(novelId)/reviews/$(request.auth.uid)).data.stars)
                        );
 
@@ -448,12 +438,7 @@ service cloud.firestore {
                             incoming().diff(existing()).affectedKeys().hasOnly(['authorReply', 'updatedAt']))
                          );
 
-        allow delete: if isSignedIn() && isValidId(reviewId) &&
-                         existing().reviewerId == request.auth.uid &&
-                         getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ratingCount ==
-                           get(/databases/$(database)/documents/novels/$(novelId)).data.get('ratingCount', 0) - 1 &&
-                         getAfter(/databases/$(database)/documents/novels/$(novelId)).data.ratingSum ==
-                           get(/databases/$(database)/documents/novels/$(novelId)).data.get('ratingSum', 0) - existing().stars;
+        allow delete: if false; // Reviews are immutable after publication; edits update the existing review.
       }
     }
 
