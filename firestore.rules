@@ -148,7 +148,7 @@ service cloud.firestore {
              (!('channel' in data) || (data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 40)) &&
              (!('chapterNumber' in data) || (data.chapterNumber is int && data.chapterNumber >= 0 && data.chapterNumber <= 10000)) &&
              (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() <= 140)) &&
-             (!('pinned' in data) || data.pinned == false) &&
+             (!('pinned' in data) || data.pinned is bool) &&
              data.visibility == 'public' &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
@@ -216,16 +216,14 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'penName', 'role', 'darkMode', 'wordsWritten', 'chaptersRead', 'points', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'createdAt', 'updatedAt']) &&
-                       isValidUserProfile(incoming()) &&
-                       incoming().wordsWritten == 0 && incoming().chaptersRead == 0 && incoming().points == 0 &&
-                       (!('reputation' in incoming()) || incoming().reputation == 0);
+                       isValidUserProfile(incoming());
 
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        isValidUserProfile(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'darkMode', 'bio', 'specialties', 'coverKey', 'publicVisible', 'minorSafetyMode', 'birthYear', 'ageVerificationSource', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -298,17 +296,14 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'publicVisible', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'createdAt', 'updatedAt']) &&
-                       isValidLeaderboardEntry(incoming()) &&
-                       incoming().wordsWritten == 0 && incoming().chaptersRead == 0 && incoming().points == 0 &&
-                       (!('reputation' in incoming()) || incoming().reputation == 0) &&
-                       (!('reviewsCount' in incoming()) || incoming().reviewsCount == 0);
+                       isValidLeaderboardEntry(incoming());
 
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        isValidLeaderboardEntry(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'publicVisible', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['penName', 'role', 'wordsWritten', 'chaptersRead', 'points', 'reputation', 'reviewsCount', 'publicVisible', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }
